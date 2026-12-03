@@ -8,6 +8,7 @@ import FeedbackBanner from './components/FeedbackBanner';
 import CheatSheetModal from './components/CheatSheetModal';
 import JazzAudioPlayer from './components/JazzAudioPlayer';
 import CircleOfFifthsSVG from './components/CircleOfFifthsSVG';
+import RetrievalTrainer from './components/RetrievalTrainer';
 import SaxBackgroundDecor, { SaxBadgeIcon } from './components/SaxBackgroundDecor';
 import {
   generateQuestion,
@@ -20,6 +21,9 @@ import { jazzAudioEngine } from './utils/jazzAudioEngine';
 
 export default function App() {
   const persisted = useRef(loadPersistedData());
+
+  // Top-level app section: 'quiz' (תרגול סולמות ודיאזים) | 'retrieval' (אימון שליפות)
+  const [activeSection, setActiveSection] = useState('quiz');
 
   // Practice settings
   const [scope, setScope] = useState('major'); // 'major' | 'minor' | 'mixed'
@@ -231,16 +235,49 @@ export default function App() {
       {/* Main Content */}
       <main
         className={`relative z-10 flex-1 w-full ${
-          showWheelPanel ? 'max-w-6xl' : 'max-w-4xl'
+          activeSection === 'quiz' && showWheelPanel ? 'max-w-6xl' : 'max-w-4xl'
         } mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-4 sm:space-y-5 transition-all`}
       >
+        {/* Top-Level Mode Switcher Tabs */}
+        <nav
+          aria-label="בחירת מצב אימון"
+          className="w-full p-1.5 rounded-2xl bg-slate-900/80 border border-slate-800/90 backdrop-blur-sm grid grid-cols-2 gap-1.5"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveSection('quiz')}
+            className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              activeSection === 'quiz'
+                ? 'bg-amber-500 text-slate-950 shadow-[0_0_16px_rgba(245,158,11,0.35)]'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+            }`}
+          >
+            תרגול סולמות ודיאזים
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection('retrieval')}
+            className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              activeSection === 'retrieval'
+                ? 'bg-amber-500 text-slate-950 shadow-[0_0_16px_rgba(245,158,11,0.35)]'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+            }`}
+          >
+            אימון שליפות
+          </button>
+        </nav>
+
         {/* Ad-Free Local MP3 Romantic Saxophone Player + Independent SFX Toggle */}
         <JazzAudioPlayer
           sfxEnabled={sfxEnabled}
           onToggleSfx={() => setSfxEnabled((v) => !v)}
         />
 
-        {/* Stats Bar */}
+        {activeSection === 'retrieval' ? (
+          <RetrievalTrainer saxMode={saxMode} onSaxModeChange={setSaxMode} />
+        ) : (
+          <>
+            {/* Stats Bar */}
         <StatsBar
           streak={streak}
           bestStreak={bestStreak}
@@ -424,7 +461,7 @@ export default function App() {
               onNext={() => startNextQuestion(scope, promptStyle, weakKeys)}
             />
 
-            {/* Dynamic Answer Grid: 15 Key Signature Buttons (for 'count') OR Scale Grid (for 'scale' & 'visual') */}
+            {/* Dynamic Answer Grid: 13 Key Signature Buttons (for 'count') OR Scale Grid (for 'scale' & 'visual') */}
             <section className="rounded-2xl bg-slate-900/65 backdrop-blur-sm border border-slate-800/80 p-4 sm:p-5">
               {question.mode === 'count' ? (
                 <SignatureAnswerGrid
@@ -445,6 +482,8 @@ export default function App() {
             </section>
           </div>
         </div>
+          </>
+        )}
       </main>
 
       {/* Full Circle + Cheat Sheet Reference Modal */}
