@@ -10,8 +10,11 @@ import {
   Music2,
   Sparkles,
   RotateCcw,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { generateRetrievalSetlist } from '../data/retrievalSongs';
+import { speakRetrievalScale, cancelScaleSpeech } from '../utils/scaleSpeech';
 
 const CATEGORY_STYLES = {
   hijaz: {
@@ -41,6 +44,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
   const [hijazPercent, setHijazPercent] = useState(25);
   const [distributionMode, setDistributionMode] = useState('all40'); // 'all40' (default) | 'weighted'
   const [viewMode, setViewMode] = useState('cue'); // 'cue' | 'list'
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [roundNumber, setRoundNumber] = useState(1);
   const [setlistData, setSetlistData] = useState(() =>
     generateRetrievalSetlist({ hijazPercent: 25, distributionMode: 'all40' })
@@ -103,6 +107,18 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
     if (items.length === 0) return;
     setCueIndex((idx) => (idx > 0 ? idx - 1 : 0));
   }, [items.length]);
+
+  // Automatic spoken scale announcement whenever cue card or sax transposition changes
+  useEffect(() => {
+    if (viewMode === 'cue' && voiceEnabled && currentCue) {
+      speakRetrievalScale(currentCue, saxMode);
+    }
+  }, [viewMode, voiceEnabled, currentCue?.id, saxMode]);
+
+  // Cancel speech on unmount
+  useEffect(() => {
+    return () => cancelScaleSpeech();
+  }, []);
 
   // Spacebar / Arrow shortcuts for fast live cue-card retrieval
   useEffect(() => {
@@ -264,8 +280,31 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
             </button>
           </div>
 
-          {/* Sax Transposition Toggle */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Voice Announcement Toggle + Sax Transposition Toggle */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setVoiceEnabled((v) => {
+                  if (v) cancelScaleSpeech();
+                  return !v;
+                });
+              }}
+              title="הפעל או השתק הקראת שם הסולם בקול"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold border transition-all cursor-pointer ${
+                voiceEnabled
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/20'
+                  : 'bg-slate-900/90 border-slate-700/80 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {voiceEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-slate-500" />
+              )}
+              <span>הקראת סולם קולית</span>
+            </button>
+
             <div className="flex items-center gap-1 text-xs font-semibold text-amber-400/90">
               <Music2 className="w-3.5 h-3.5" />
               <span>טרנספוזיציה:</span>
@@ -346,8 +385,17 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               )}
             </div>
 
-            {/* Key Signature Hint & Optional Sax Transposition */}
+            {/* Key Signature Hint & Optional Sax Transposition + Replay Voice Button */}
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => speakRetrievalScale(currentCue, saxMode)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-bold text-amber-200 transition-colors cursor-pointer"
+              >
+                <Volume2 className="w-3.5 h-3.5 text-amber-400" />
+                <span>השמע סולם</span>
+              </button>
+
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-300">
                 <span className="text-slate-400">סימני היתק:</span>
                 <span dir="ltr" className="music-ltr font-mono-music font-bold text-amber-200">
@@ -503,6 +551,26 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        speakRetrievalScale(item, saxMode);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          speakRetrievalScale(item, saxMode);
+                        }
+                      }}
+                      title="השמע סולם בקול"
+                      aria-label={`השמע סולם עבור ${item.song}`}
+                      className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-amber-500/20 text-slate-400 hover:text-amber-300 border border-slate-700/80 transition-colors cursor-pointer"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                    </span>
                     {saxMode !== 'concert' && (
                       <span
                         dir="ltr"

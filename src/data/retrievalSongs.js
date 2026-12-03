@@ -261,14 +261,8 @@ export function generateRetrievalSetlist({
         major: SONG_CATEGORIES.major.songs.length,
         phrygian: SONG_CATEGORIES.phrygian.songs.length,
       };
-    } else if (h === 100) {
-      counts = {
-        hijaz: MAX_UNIQUE_HIJAZ_PAIRS,
-        minor: 0,
-        major: 0,
-        phrygian: 0,
-      };
-    } else {
+    } else if (h <= 75) {
+      // 5% <= H <= 75%: 40-song round with hijazCount = round(40 * H/100) (2..30)
       const hijazCount = Math.min(
         MAX_UNIQUE_HIJAZ_PAIRS,
         Math.max(1, Math.round((CUSTOM_ROUND_SIZE * h) / 100))
@@ -277,6 +271,15 @@ export function generateRetrievalSetlist({
       const nonHijazCounts = distributeNonHijazFairly(nonHijazTarget);
       counts = {
         hijaz: hijazCount,
+        ...nonHijazCounts,
+      };
+    } else {
+      // 75% < H <= 100%: all 30 unique Hijaz pairs + scaled non-Hijaz count so 30/(30+n) ≈ H%
+      const nonHijazTarget =
+        h >= 100 ? 0 : Math.round((MAX_UNIQUE_HIJAZ_PAIRS * (100 - h)) / h);
+      const nonHijazCounts = distributeNonHijazFairly(nonHijazTarget);
+      counts = {
+        hijaz: MAX_UNIQUE_HIJAZ_PAIRS,
         ...nonHijazCounts,
       };
     }
