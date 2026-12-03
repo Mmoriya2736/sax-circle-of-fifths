@@ -1,6 +1,8 @@
 /**
- * 40-Song Live Retrieval ("אימון שליפות") Dataset & Balanced Random Generator.
+ * 40-Song Live Retrieval ("אימון שליפות") Dataset & Strict Unique-Song Balanced Generator.
  * 4 modal categories: Minor (29), Major (2), Hijaz (5), Phrygian (4).
+ *
+ * STRICT INVARIANT: Every generated session contains ZERO duplicate songs.
  */
 
 export const SONG_CATEGORIES = {
@@ -78,14 +80,7 @@ export const SONG_CATEGORIES = {
   },
 };
 
-/**
- * Key signature & saxophone transposition metadata for every allowed retrieval scale.
- * Transposition offsets on the Circle of Fifths:
- * - Eb Sax (Alto/Bari): +3 fifths (major 6th up)
- * - Bb Sax (Tenor/Soprano): +2 fifths (major 2nd up)
- */
 const SCALE_META = {
-  // Major / Hijaz roots
   C: { sig: '0', eb: 'A', bb: 'D' },
   G: { sig: '1♯', eb: 'E', bb: 'A' },
   D: { sig: '2♯', eb: 'B', bb: 'E' },
@@ -94,7 +89,6 @@ const SCALE_META = {
   F: { sig: '1♭', eb: 'D', bb: 'G' },
   Bb: { sig: '2♭', eb: 'G', bb: 'C' },
   Eb: { sig: '3♭', eb: 'C', bb: 'F' },
-  // Minor / Phrygian roots
   Am: { sig: '0', eb: 'F♯m', bb: 'Bm' },
   Em: { sig: '1♯', eb: 'C♯m', bb: 'F♯m' },
   Bm: { sig: '2♯', eb: 'G♯m', bb: 'C♯m' },
@@ -142,6 +136,9 @@ export function getRetrievalScaleInfo(scale, categoryId) {
   };
 }
 
+/**
+ * Unbiased Fisher-Yates shuffle.
+ */
 function shuffleArray(arr) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -152,39 +149,70 @@ function shuffleArray(arr) {
 }
 
 /**
- * Draw `count` items from `source` using a shuffled round-robin deck so
- * every item appears equally (±1) and no duplicates appear until all items are exhausted.
+ * Round-robin shuffled scale deck so every allowed scale in a category
+ * appears an equal (or ±1) number of times.
  */
-function drawBalancedDeck(source, count) {
+function drawBalancedScales(allowedScales, count) {
   const result = [];
   while (result.length < count) {
-    const batch = shuffleArray(source);
-    // Avoid immediate back-to-back repeat across deck boundaries
-    if (result.length > 0 && batch.length > 1 && batch[0] === result[result.length - 1]) {
-      [batch[0], batch[1]] = [batch[1], batch[0]];
-    }
-    for (const item of batch) {
-      if (result.length < count) {
-        result.push(item);
-      }
+    const batch = shuffleArray(allowedScales);
+    for (const s of batch) {
+      if (result.length < count) result.push(s);
     }
   }
   return result;
 }
 
 /**
- * Generate a shuffled retrieval setlist.
+ * Fairly distribute `target` unique song slots across non-Hijaz categories
+ * without EVER exceeding each category's unique song cap.
+ */
+function distributeNonHijazFairly(target) {
+  const caps = {
+    minor: SONG_CATEGORIES.minor.songs.length, // 29
+    major: SONG_CATEGORIES.major.songs.length, // 2
+    phrygian: SONG_CATEGORIES.phrygian.songs.length, // 4
+  };
+  const counts = { minor: 0, major: 0, phrygian: 0 };
+  const order = shuffleArray(['minor', 'major', 'phrygian']);
+  let remaining = Math.min(target, caps.minor + caps.major + caps.phrygian);
+
+  while (remaining > 0) {
+    let progressed = false;
+    for (const catId of order) {
+      if (remaining > 0 && counts[catId] < caps[catId]) {
+        counts[catId] += 1;
+        remaining -= 1;
+        progressed = true;
+      }
+    }
+    if (!progressed) break;
+  }
+
+  return counts;
+}
+
+/**
+ * Generate a strictly duplicate-free shuffled retrieval setlist.
  *
- * - If `mode === 'all40'`: includes all 40 unique songs exactly once, with round-robin balanced scales per category.
- * - If `mode === 'weighted'`: allocates `hijazPercent`% to Hijaz, splits `(100 - hijazPercent)`% equally
- *   among Minor, Major, and Phrygian, avoids duplicate songs until category exhaustion,
- *   and assigns allowed scales in a balanced round-robin shuffled order.
+ * - `distributionMode === 'all40'`: All 40 unique songs (29 minor, 2 major, 5 hijaz, 4 phrygian), each once.
+ * - `distributionMode === 'weighted'`:
+ *     • H = 0%: 0 Hijaz + all 35 other unique songs (each once).
+ *     • H = 100%: ONLY the 5 unique Hijaz songs (each once).
+ *     • 0 < H < 100%: Respects hard caps per category (max 5 hijaz, 2 major, 4 phrygian, 29 minor)
+ *       so NO song ever repeats, while matching the target Hijaz percentage as closely as possible
+ *       and splitting the remaining (100 - H)% equally among minor, major, and phrygian.
  */
 export function generateRetrievalSetlist({
   hijazPercent = 25,
-  totalSlots = 40,
-  distributionMode = 'weighted', // 'weighted' | 'all40'
+  distributionMode = 'all40', // 'all40' (default) | 'weighted'
 }) {
+  const maxHijaz = SONG_CATEGORIES.hijaz.songs.length; // 5
+  const maxNonHijaz =
+    SONG_CATEGORIES.minor.songs.length +
+    SONG_CATEGORIES.major.songs.length +
+    SONG_CATEGORIES.phrygian.songs.length; // 35
+
   let counts;
 
   if (distributionMode === 'all40') {
@@ -195,25 +223,49 @@ export function generateRetrievalSetlist({
       phrygian: SONG_CATEGORIES.phrygian.songs.length,
     };
   } else {
-    const clampedH = Math.max(0, Math.min(100, hijazPercent));
-    const hijazCount = Math.round((totalSlots * clampedH) / 100);
-    const remaining = totalSlots - hijazCount;
-    const baseOther = Math.floor(remaining / 3);
-    const extra = remaining % 3;
-
-    const otherKeys = shuffleArray(['minor', 'major', 'phrygian']);
-    counts = {
-      hijaz: hijazCount,
-      minor: baseOther,
-      major: baseOther,
-      phrygian: baseOther,
-    };
-    for (let i = 0; i < extra; i++) {
-      counts[otherKeys[i]] += 1;
+    const h = Math.max(0, Math.min(100, hijazPercent));
+    if (h === 0) {
+      counts = {
+        hijaz: 0,
+        minor: SONG_CATEGORIES.minor.songs.length,
+        major: SONG_CATEGORIES.major.songs.length,
+        phrygian: SONG_CATEGORIES.phrygian.songs.length,
+      };
+    } else if (h === 100) {
+      counts = {
+        hijaz: maxHijaz,
+        minor: 0,
+        major: 0,
+        phrygian: 0,
+      };
+    } else if (h <= (maxHijaz / (maxHijaz + maxNonHijaz)) * 100) {
+      // Below natural 12.5% share: keep all 35 non-Hijaz songs and scale Hijaz count down (1..5)
+      const hijazCount = Math.max(
+        1,
+        Math.min(maxHijaz, Math.round((maxNonHijaz * h) / (100 - h)))
+      );
+      counts = {
+        hijaz: hijazCount,
+        minor: SONG_CATEGORIES.minor.songs.length,
+        major: SONG_CATEGORIES.major.songs.length,
+        phrygian: SONG_CATEGORIES.phrygian.songs.length,
+      };
+    } else {
+      // Above natural 12.5% share: use all 5 unique Hijaz songs and scale non-Hijaz count to match H%
+      const nonHijazTarget = Math.min(
+        maxNonHijaz,
+        Math.max(1, Math.round((maxHijaz * (100 - h)) / h))
+      );
+      const nonHijazCounts = distributeNonHijazFairly(nonHijazTarget);
+      counts = {
+        hijaz: maxHijaz,
+        ...nonHijazCounts,
+      };
     }
   }
 
   const items = [];
+  const batchSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   let seq = 0;
 
   for (const catId of ['minor', 'major', 'hijaz', 'phrygian']) {
@@ -221,13 +273,14 @@ export function generateRetrievalSetlist({
     if (count <= 0) continue;
 
     const cat = SONG_CATEGORIES[catId];
-    const pickedSongs = drawBalancedDeck(cat.songs, count);
-    const pickedScales = drawBalancedDeck(cat.allowedScales, count);
+    // Strict unique slice (count <= cat.songs.length is guaranteed)
+    const pickedSongs = shuffleArray(cat.songs).slice(0, count);
+    const pickedScales = drawBalancedScales(cat.allowedScales, count);
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < pickedSongs.length; i++) {
       const scale = pickedScales[i];
       items.push({
-        id: `${catId}-${seq++}-${Date.now()}`,
+        id: `${catId}-${seq++}-${batchSeed}`,
         song: pickedSongs[i],
         categoryId: catId,
         categoryLabel: cat.label,
@@ -238,24 +291,8 @@ export function generateRetrievalSetlist({
     }
   }
 
-  // Shuffle combined list and lightly separate identical consecutive song names if any
-  const shuffled = shuffleArray(items);
-  for (let i = 1; i < shuffled.length; i++) {
-    if (shuffled[i].song === shuffled[i - 1].song) {
-      const swapIdx = shuffled.findIndex(
-        (cand, idx) =>
-          idx > i &&
-          cand.song !== shuffled[i - 1].song &&
-          cand.song !== shuffled[i].song
-      );
-      if (swapIdx !== -1) {
-        [shuffled[i], shuffled[swapIdx]] = [shuffled[swapIdx], shuffled[i]];
-      }
-    }
-  }
-
   return {
-    items: shuffled,
+    items: shuffleArray(items),
     counts,
   };
 }

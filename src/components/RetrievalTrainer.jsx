@@ -37,25 +37,29 @@ const CATEGORY_STYLES = {
 };
 
 export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
+  // Fresh random shuffle on every mount / page refresh (never frozen in localStorage)
   const [hijazPercent, setHijazPercent] = useState(25);
-  const [distributionMode, setDistributionMode] = useState('weighted'); // 'weighted' | 'all40'
+  const [distributionMode, setDistributionMode] = useState('all40'); // 'all40' (default) | 'weighted'
   const [viewMode, setViewMode] = useState('cue'); // 'cue' | 'list'
+  const [roundNumber, setRoundNumber] = useState(1);
   const [setlistData, setSetlistData] = useState(() =>
-    generateRetrievalSetlist({ hijazPercent: 25, totalSlots: 40, distributionMode: 'weighted' })
+    generateRetrievalSetlist({ hijazPercent: 25, distributionMode: 'all40' })
   );
   const [checkedIds, setCheckedIds] = useState(() => new Set());
   const [cueIndex, setCueIndex] = useState(0);
 
   const regenerate = useCallback(
-    (nextHijaz = hijazPercent, nextDistMode = distributionMode) => {
+    (nextHijaz = hijazPercent, nextDistMode = distributionMode, bumpRound = false) => {
       const next = generateRetrievalSetlist({
         hijazPercent: nextHijaz,
-        totalSlots: 40,
         distributionMode: nextDistMode,
       });
       setSetlistData(next);
       setCheckedIds(new Set());
       setCueIndex(0);
+      if (bumpRound) {
+        setRoundNumber((r) => r + 1);
+      }
     },
     [hijazPercent, distributionMode]
   );
@@ -63,12 +67,12 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
   const handleHijazChange = (val) => {
     setHijazPercent(val);
     setDistributionMode('weighted');
-    regenerate(val, 'weighted');
+    regenerate(val, 'weighted', false);
   };
 
-  const handleToggleAll40 = (mode) => {
+  const handleSwitchDistribution = (mode) => {
     setDistributionMode(mode);
-    regenerate(hijazPercent, mode);
+    regenerate(hijazPercent, mode, false);
   };
 
   const toggleChecked = (id) => {
@@ -82,27 +86,31 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
 
   const items = setlistData.items;
   const currentCue = items[cueIndex] || items[0];
+  const isLastCue = items.length > 0 && cueIndex === items.length - 1;
+  const isListComplete = items.length > 0 && checkedIds.size === items.length;
 
+  // Advancing past the last card automatically starts a brand-new shuffled round with new random scales!
   const handleNextCue = useCallback(() => {
     if (items.length === 0) return;
-    setCueIndex((idx) => (idx + 1) % items.length);
-  }, [items.length]);
+    if (cueIndex >= items.length - 1) {
+      regenerate(hijazPercent, distributionMode, true);
+    } else {
+      setCueIndex((idx) => idx + 1);
+    }
+  }, [items.length, cueIndex, regenerate, hijazPercent, distributionMode]);
 
   const handlePrevCue = useCallback(() => {
     if (items.length === 0) return;
-    setCueIndex((idx) => (idx - 1 + items.length) % items.length);
+    setCueIndex((idx) => (idx > 0 ? idx - 1 : 0));
   }, [items.length]);
 
-  // Spacebar shortcut for fast live cue-card retrieval
+  // Spacebar / Arrow shortcuts for fast live cue-card retrieval
   useEffect(() => {
     if (viewMode !== 'cue') return;
     const onKeyDown = (e) => {
       const tag = (e.target?.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'button') return;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        handleNextCue();
-      } else if (e.code === 'ArrowLeft') {
+      if (e.code === 'Space' || e.code === 'ArrowLeft') {
         e.preventDefault();
         handleNextCue();
       } else if (e.code === 'ArrowRight') {
@@ -127,14 +135,17 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               <Sparkles className="w-4 h-4 text-amber-400" />
               <h2 className="text-base sm:text-lg font-extrabold text-slate-50">
                 {distributionMode === 'all40'
-                  ? 'מצב סט מלא — כל 40 השירים (פעם אחת כל שיר)'
+                  ? 'כל 40 השירים (ברירת מחדל — ללא חזרות)'
                   : `אחוז שירי חיג'אז באימון: ${hijazPercent}%`}
               </h2>
+              <span className="text-[11px] font-mono-music px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 border border-slate-700">
+                סבב #{roundNumber}
+              </span>
             </div>
             <p className="text-xs text-slate-400">
               {distributionMode === 'all40'
-                ? 'כל 40 השירים מהמאגר מעורבבים ללא חזרות, עם חלוקת סולמות מאוזנת לכל קטגוריה.'
-                : `שאר האחוזים (${remainingPercent}%) מתחלקים שווה בשווה (${eachOtherPercent}% לכל סגנון) בין שאר הסגנונות: מינור, מז'ור ופריג'י.`}
+                ? 'כל 40 השירים הייחודיים מופיעים פעם אחת בלבד בסדר אקראי ועם סולמות חדשים בכל סבב.'
+                : `שאר האחוזים (${remainingPercent}%) מתחלקים שווה בשווה (${eachOtherPercent}% לכל סגנון) בין מינור, מז'ור ופריג'י — ללא חזרה על אותו שיר בסבב.`}
             </p>
           </div>
 
@@ -142,7 +153,18 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
             <div className="inline-flex p-1 rounded-full bg-slate-950/90 border border-slate-800 gap-0.5">
               <button
                 type="button"
-                onClick={() => handleToggleAll40('weighted')}
+                onClick={() => handleSwitchDistribution('all40')}
+                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer ${
+                  distributionMode === 'all40'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                כל 40 השירים (ברירת מחדל)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchDistribution('weighted')}
                 className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer ${
                   distributionMode === 'weighted'
                     ? 'bg-amber-500 text-slate-950'
@@ -151,22 +173,11 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               >
                 לפי אחוז חיג&apos;אז
               </button>
-              <button
-                type="button"
-                onClick={() => handleToggleAll40('all40')}
-                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer ${
-                  distributionMode === 'all40'
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                כל 40 השירים
-              </button>
             </div>
 
             <button
               type="button"
-              onClick={() => regenerate()}
+              onClick={() => regenerate(hijazPercent, distributionMode, true)}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-[0_0_16px_rgba(245,158,11,0.3)] transition-all cursor-pointer"
             >
               <Shuffle className="w-3.5 h-3.5" />
@@ -175,10 +186,10 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
           </div>
         </div>
 
-        {/* Hijaz Slider */}
+        {/* Native RTL Hijaz Slider: 0% on the right, 100% on the left, matching thumb direction */}
         <div className="space-y-2">
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-mono-music text-slate-400 w-9">0%</span>
+          <div className="flex items-center gap-3" dir="rtl">
+            <span className="text-xs font-mono-music text-slate-400 w-9 text-right">0%</span>
             <input
               type="range"
               min="0"
@@ -187,7 +198,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               value={hijazPercent}
               onChange={(e) => handleHijazChange(Number(e.target.value))}
               aria-label="אחוז שירי חיג'אז באימון"
-              dir="ltr"
+              dir="rtl"
               className="brass-slider flex-1 cursor-pointer"
             />
             <span className="text-xs font-mono-music text-amber-300 font-bold w-11 text-left">
@@ -198,6 +209,9 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
           {/* Live Category Distribution Chips */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800/90 text-slate-200 border border-slate-700 font-bold">
+                סה&quot;כ בסבב: {items.length} שירים ייחודיים
+              </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30 font-semibold">
                 <span className="w-2 h-2 rounded-full bg-orange-400" />
                 חיג&apos;אז: {setlistData.counts.hijaz}
@@ -248,7 +262,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
             </button>
           </div>
 
-          {/* Sax Transposition Toggle (shared with main app state) */}
+          {/* Sax Transposition Toggle */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 text-xs font-semibold text-amber-400/90">
               <Music2 className="w-3.5 h-3.5" />
@@ -363,8 +377,9 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               type="button"
+              disabled={cueIndex === 0}
               onClick={handlePrevCue}
-              className="inline-flex items-center gap-1.5 px-5 py-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-sm font-bold text-slate-200 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-default border border-slate-700 text-sm font-bold text-slate-200 transition-all cursor-pointer"
             >
               <SkipBack className="w-4 h-4" />
               <span>הקודם</span>
@@ -373,15 +388,28 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
             <button
               type="button"
               onClick={handleNextCue}
-              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 text-base font-extrabold shadow-[0_0_24px_rgba(245,158,11,0.4)] transition-all cursor-pointer"
+              className={`inline-flex items-center gap-2 px-8 py-3.5 rounded-2xl active:scale-[0.98] text-base font-extrabold transition-all cursor-pointer ${
+                isLastCue
+                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.4)]'
+                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-[0_0_24px_rgba(245,158,11,0.4)]'
+              }`}
             >
-              <span>הבא</span>
-              <SkipForward className="w-5 h-5" />
+              {isLastCue ? (
+                <>
+                  <Shuffle className="w-5 h-5" />
+                  <span>סבב חדש עם סולמות חדשים</span>
+                </>
+              ) : (
+                <>
+                  <span>הבא</span>
+                  <SkipForward className="w-5 h-5" />
+                </>
+              )}
             </button>
           </div>
 
           <p className="text-[11px] text-slate-500">
-            טיפ לבמה: לחץ על מקש <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-music">Space</kbd> כדי לעבור מיד לשיר הבא
+            טיפ לבמה: לחץ על מקש <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-music">Space</kbd> כדי לעבור מיד לשיר הבא (בסיום הסבב יתבצע ערבוב חדש אוטומטית)
           </p>
         </section>
       )}
@@ -389,6 +417,26 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
       {/* VIEW 2: Full Shuffled Setlist (רשימה מלאה) */}
       {viewMode === 'list' && (
         <section className="rounded-2xl bg-slate-900/70 border border-slate-800/85 p-4 sm:p-5 backdrop-blur-sm space-y-4">
+          {/* Round Completed Banner */}
+          {isListComplete && (
+            <div className="rounded-xl bg-emerald-950/55 border border-emerald-500/45 p-4 flex flex-wrap items-center justify-between gap-3 animate-fade-slide-up">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                <span className="text-sm font-bold text-emerald-200">
+                  כל הכבוד! סיימת את כל {items.length} השירים בסבב #{roundNumber}.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => regenerate(hijazPercent, distributionMode, true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer transition-colors"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                <span>התחל סבב חדש עם סולמות חדשים</span>
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
             <div className="text-xs sm:text-sm font-bold text-slate-200">
               בוצעו{' '}
@@ -410,7 +458,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               )}
               <button
                 type="button"
-                onClick={() => regenerate()}
+                onClick={() => regenerate(hijazPercent, distributionMode, true)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-xs font-bold text-amber-200 cursor-pointer"
               >
                 <Shuffle className="w-3.5 h-3.5" />
