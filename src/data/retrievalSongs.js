@@ -232,18 +232,18 @@ function buildHijazPairs(count) {
  * - `distributionMode === 'all40'` (Default):
  *     All 40 unique songs (29 minor, 2 major, 5 hijaz, 4 phrygian), each strictly ONCE.
  * - `distributionMode === 'weighted'` (Custom Hijaz %):
- *     • H = 0%: 0 Hijaz + all 35 unique non-Hijaz songs (each strictly once).
- *     • H = 100%: 20 Hijaz cards cycling through the 5 Hijaz songs in DIFFERENT Hijaz scales.
- *     • 0 < H < 100%: 30-card session with H% Hijaz (repeats allowed ONLY in different Hijaz scales)
- *       and (100 - H)% split equally across minor, major, and phrygian (strictly NO repeats).
+ *     • H = 0%: 35 songs (all 35 unique non-Hijaz songs, each once).
+ *     • H = 100%: 30 songs (all 5×6 = 30 unique Hijaz song+scale pairs, no back-to-back song repeats).
+ *     • 5% <= H <= 95%: 40-song round (hijazCount = min(30, round(40 * H/100)), remaining slots filled
+ *       with strictly unique non-Hijaz songs split evenly across minor, major, and phrygian up to 29/2/4).
  */
 export function generateRetrievalSetlist({
   hijazPercent = 25,
   distributionMode = 'all40',
 }) {
   let counts;
-  const CUSTOM_ROUND_SIZE = 30;
-  const FULL_HIJAZ_SIZE = 20;
+  const CUSTOM_ROUND_SIZE = 40;
+  const MAX_UNIQUE_HIJAZ_PAIRS = 30; // 5 Hijaz songs × 6 Hijaz scales
 
   if (distributionMode === 'all40') {
     counts = {
@@ -263,15 +263,15 @@ export function generateRetrievalSetlist({
       };
     } else if (h === 100) {
       counts = {
-        hijaz: FULL_HIJAZ_SIZE,
+        hijaz: MAX_UNIQUE_HIJAZ_PAIRS,
         minor: 0,
         major: 0,
         phrygian: 0,
       };
     } else {
-      const hijazCount = Math.max(
-        1,
-        Math.min(CUSTOM_ROUND_SIZE - 1, Math.round((CUSTOM_ROUND_SIZE * h) / 100))
+      const hijazCount = Math.min(
+        MAX_UNIQUE_HIJAZ_PAIRS,
+        Math.max(1, Math.round((CUSTOM_ROUND_SIZE * h) / 100))
       );
       const nonHijazTarget = CUSTOM_ROUND_SIZE - hijazCount;
       const nonHijazCounts = distributeNonHijazFairly(nonHijazTarget);
@@ -326,18 +326,23 @@ export function generateRetrievalSetlist({
     }
   }
 
-  // Shuffle combined list and separate any consecutive identical Hijaz song names
+  // Shuffle combined list and guarantee no two consecutive cards have the same song name
   const shuffled = shuffleArray(items);
-  for (let i = 1; i < shuffled.length; i++) {
-    if (shuffled[i].song === shuffled[i - 1].song) {
-      const swapIdx = shuffled.findIndex(
-        (cand, idx) =>
-          idx > i &&
-          cand.song !== shuffled[i - 1].song &&
-          cand.song !== shuffled[i].song
-      );
-      if (swapIdx !== -1) {
-        [shuffled[i], shuffled[swapIdx]] = [shuffled[swapIdx], shuffled[i]];
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 1; i < shuffled.length; i++) {
+      if (shuffled[i].song === shuffled[i - 1].song) {
+        const swapIdx = shuffled.findIndex((cand, idx) => {
+          if (idx === i || idx === i - 1) return false;
+          const prevOk = idx === 0 || shuffled[idx - 1].song !== shuffled[i].song;
+          const nextOk = idx === shuffled.length - 1 || shuffled[idx + 1].song !== shuffled[i].song;
+          const targetOk =
+            cand.song !== shuffled[i - 1].song &&
+            (i === shuffled.length - 1 || cand.song !== shuffled[i + 1].song);
+          return prevOk && nextOk && targetOk;
+        });
+        if (swapIdx !== -1) {
+          [shuffled[i], shuffled[swapIdx]] = [shuffled[swapIdx], shuffled[i]];
+        }
       }
     }
   }

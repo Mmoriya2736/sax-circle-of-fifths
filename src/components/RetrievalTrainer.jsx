@@ -186,25 +186,27 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
           </div>
         </div>
 
-        {/* Native RTL Hijaz Slider: 0% on the right, 100% on the left, matching thumb direction */}
+        {/* Native RTL Hijaz Slider — visible ONLY in custom Hijaz percentage mode */}
         <div className="space-y-2">
-          <div className="flex items-center gap-3" dir="rtl">
-            <span className="text-xs font-mono-music text-slate-400 w-9 text-right">0%</span>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="5"
-              value={hijazPercent}
-              onChange={(e) => handleHijazChange(Number(e.target.value))}
-              aria-label="אחוז שירי חיג'אז באימון"
-              dir="rtl"
-              className="brass-slider flex-1 cursor-pointer"
-            />
-            <span className="text-xs font-mono-music text-amber-300 font-bold w-11 text-left">
-              100%
-            </span>
-          </div>
+          {distributionMode === 'weighted' && (
+            <div className="flex items-center gap-3" dir="rtl">
+              <span className="text-xs font-mono-music text-slate-400 w-9 text-right">0%</span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value={hijazPercent}
+                onChange={(e) => handleHijazChange(Number(e.target.value))}
+                aria-label="אחוז שירי חיג'אז באימון"
+                dir="rtl"
+                className="brass-slider flex-1 cursor-pointer"
+              />
+              <span className="text-xs font-mono-music text-amber-300 font-bold w-11 text-left">
+                100%
+              </span>
+            </div>
+          )}
 
           {/* Live Category Distribution Chips */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
