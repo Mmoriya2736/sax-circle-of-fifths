@@ -385,7 +385,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               )}
             </div>
 
-            {/* Key Signature Hint & Optional Sax Transposition + Replay Voice Button */}
+            {/* Replay Voice Button & Optional Sax Transposition */}
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
               <button
                 type="button"
@@ -395,13 +395,6 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
                 <Volume2 className="w-3.5 h-3.5 text-amber-400" />
                 <span>השמע סולם</span>
               </button>
-
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-300">
-                <span className="text-slate-400">סימני היתק:</span>
-                <span dir="ltr" className="music-ltr font-mono-music font-bold text-amber-200">
-                  {currentCue.info.sigHint}
-                </span>
-              </span>
 
               {saxMode === 'eb' && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-200 font-semibold">

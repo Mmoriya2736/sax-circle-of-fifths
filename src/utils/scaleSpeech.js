@@ -4,13 +4,13 @@
  */
 
 const HEBREW_NOTE_ROOTS = {
-  C: 'דו',
-  D: 'רֶה',
-  E: 'מִי',
-  F: 'פָה',
-  G: 'סוֹל',
-  A: 'לָה',
-  B: 'סִי',
+  A: 'אֵיי',
+  B: 'בִּי',
+  C: 'סִי',
+  D: 'דִּי',
+  E: 'אִי',
+  F: 'אֶף',
+  G: "גִ'י",
 };
 
 export function formatScaleForSpeech(rawScale, categoryId) {
