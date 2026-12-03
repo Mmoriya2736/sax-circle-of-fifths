@@ -290,7 +290,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
                   return !v;
                 });
               }}
-              title="הפעל או השתק הקראת שם הסולם בקול"
+              title="הפעל או השתק הקראה קולית של השיר והסולם"
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold border transition-all cursor-pointer ${
                 voiceEnabled
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/20'
@@ -302,7 +302,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               ) : (
                 <VolumeX className="w-3.5 h-3.5 text-slate-500" />
               )}
-              <span>הקראת סולם קולית</span>
+              <span>הקראה קולית</span>
             </button>
 
             <div className="flex items-center gap-1 text-xs font-semibold text-amber-400/90">
@@ -393,7 +393,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-bold text-amber-200 transition-colors cursor-pointer"
               >
                 <Volume2 className="w-3.5 h-3.5 text-amber-400" />
-                <span>השמע סולם</span>
+                <span>השמע שיר וסולם</span>
               </button>
 
               {saxMode === 'eb' && (

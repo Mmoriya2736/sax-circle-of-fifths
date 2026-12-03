@@ -1,6 +1,6 @@
-# 🎷 Circle of Fifths Trainer — Saxophone Edition (Hebrew RTL)
+# 🎷 Circle of Fifths & Live Key Retrieval Trainer — Saxophone Edition
 
-A clean, responsive, dark-mode web application in **Hebrew (RTL)** for practicing the **Circle of Fifths**, key signatures (sharps & flats), and Major/Relative Minor scales — tailored specifically for saxophone players.
+A responsive, dark-mode web application in **Hebrew (RTL)** for practicing the **Circle of Fifths**, key signatures, and live song-and-key retrieval — tailored for saxophone players.
 
 🔗 **Live App:** https://mmoriya2736.github.io/sax-circle-of-fifths/
 
@@ -8,28 +8,26 @@ A clean, responsive, dark-mode web application in **Hebrew (RTL)** for practicin
 
 ## ✨ Features
 
-### 1. Three Interactive Quiz Modes (or All Mixed)
-- **Identify Scale from Key Signature:** Prompts for a Major or Minor scale given its exact number of sharps (`♯`) or flats (`♭`) (0–6), with a full clickable grid covering all 13 Major scales, 13 Minor scales, or all 26 scales (including `F♯`/`G♭` and `D♯m`/`E♭m`).
-- **Reverse Mode — Identify Key Signature Count:** Names a specific Major or Minor scale and asks how many sharps or flats it contains using a 13-button signature grid (`0`, `1♯–6♯`, `1♭–6♭`).
-- **Visual Circle of Fifths Mode:** Highlights a blank slice on an interactive SVG Circle of Fifths (outer Major ring or inner Relative Minor ring).
-- **All Mixed (Default):** Randomly alternates across all three question styles.
+### Circle of Fifths Trainer (`תרגול סולמות ודיאזים`)
+- **Interactive Circle & Quiz Modes (0–6 Sharps/Flats):** Practice identifying Major and Relative Minor scales from key signatures, identifying sharp/flat counts from scale names, or locating highlighted slices on the interactive SVG Circle of Fifths (individually or all mixed).
+- **Spaced-Repetition & Stats:** Tracks current streak, best streak, session accuracy, and average response time locally in `localStorage`, repeating missed keys until answered correctly twice in a row.
+- **Reference Modal:** Instant access to both the full labeled Circle of Fifths diagram and a complete 13-Major / 13-Minor key signature table.
 
-### 2. Saxophone-Focused Practice Tools
-- **Saxophone Transposition Helper:** Optional toggle displaying transposed written keys after each answer for **E♭ Alto / Baritone Sax** or **B♭ Tenor / Soprano Sax**.
-- **Anti-Muscle-Memory Button Sorting:** Defaults to **Chromatic order** so you learn the key signatures rather than spatial button positions, with an optional toggle to sort by Circle of Fifths order.
-- **Hebrew Note Subtitles Toggle:** Show or hide Hebrew note names (`דו`, `רה`, `מי`, etc.) alongside standard LTR international scale notation (`C`, `F♯`, `E♭m`).
-- **Full Circle & Cheat Sheet Modal:** Quick-reference modal with both the complete labeled Circle of Fifths diagram and a full 13-Major / 13-Minor key signature table (0–6 sharps/flats).
+### Live Song & Key Retrieval Trainer (`אימון שליפות`)
+- **40-Song Modal Repertoire:** Organized across Minor (29), Major (2), Hijaz (5), and Phrygian (4) categories with balanced round-robin scale assignment.
+- **Dual Practice Views:** Switch between **Live Cue Card Drill** (stage-readable cards with Spacebar shortcut) and **Full Shuffled Setlist** (with checkable rows).
+- **Customizable Hijaz Focus:** Practice all 40 unique songs once or dial in a custom Hijaz percentage (`0%–100%`).
+- **Hebrew Spoken Announcements (`he-IL`):** Automatically announces both the song title and the target scale (with manual replay and an independent mute toggle).
 
-### 3. Smart Learning, Audio & Mobile Support
-- **Spaced-Repetition Bias:** Scales you miss appear more frequently until answered correctly twice in a row.
-- **Zero-Backend Persistence (`localStorage`):** Tracks current streak, best streak, session accuracy, average response time, and weak keys locally in your browser.
-- **Ad-Free Local MP3 Background Player:** Loops 5 romantic saxophone tracks from `public/audio/track1.mp3`–`track5.mp3` with volume control and track switching.
-- **Quiz Sound Effects (Cheer / Boo):** Built-in Web Audio API cheer and boo sound effects with gentle music ducking and an independent mute toggle.
-- **Mobile Home-Screen Friendly (PWA-lite):** Includes `manifest.json` and SVG favicon so it can be added to your phone's home screen.
+### Saxophone Transposition & Audio
+- **Saxophone Transposition:** Switch seamlessly between Concert pitch (`C`), Alto/Baritone Saxophone (`E♭`), and Tenor/Soprano Saxophone (`B♭`).
+- **Background Practice Tracks:** Built-in ad-free local MP3 player (`public/audio/track1.mp3`–`track5.mp3`) with continuous playback and volume control, plus independent Web Audio quiz sound effects.
 
 ---
 
-## 🛠️ Local Development
+## 🛠️ Tech Stack & Local Setup
+
+- **Tech Stack:** React, Vite, Tailwind CSS, Web Audio API, Web Speech API (`speechSynthesis`), GitHub Pages.
 
 ```bash
 npm install
@@ -41,21 +39,3 @@ Build the static production bundle (`dist/`):
 ```bash
 npm run build
 ```
-
----
-
-## 📁 Background Music Files (MP3)
-
-Place up to 5 local MP3 files in `public/audio/` for ad-free background playback:
-- `public/audio/track1.mp3`
-- `public/audio/track2.mp3`
-- `public/audio/track3.mp3`
-- `public/audio/track4.mp3`
-- `public/audio/track5.mp3`
-
----
-
-## 🚀 Tech Stack
-- **React + Vite + Tailwind CSS**
-- **Web Audio API** (self-contained SFX engine)
-- **GitHub Pages** (automatic deployment via GitHub Actions)

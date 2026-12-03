@@ -1,6 +1,6 @@
 /**
- * Spoken Hebrew (`he-IL`) TTS helper for live saxophone scale announcements.
- * Uses browser native `window.speechSynthesis` (100% offline-capable, zero dependencies).
+ * Spoken Hebrew (`he-IL`) TTS helper for live saxophone retrieval ("אימון שליפות").
+ * Speaks BOTH the Hebrew song title and the target scale using international letter phonetics.
  */
 
 const HEBREW_NOTE_ROOTS = {
@@ -13,12 +13,32 @@ const HEBREW_NOTE_ROOTS = {
   G: "גִ'י",
 };
 
+const SONG_SPEECH_OVERRIDES = {
+  'אי אי אי אי (עוווד ישמע)': 'עוֹד יִשָּׁמַע',
+  'שמח תשמח(תיניניני)': 'שַׂמֵּחַ תְּשַׂמַּח',
+};
+
+export function formatSongForSpeech(rawTitle) {
+  if (!rawTitle) return '';
+  if (SONG_SPEECH_OVERRIDES[rawTitle]) {
+    return SONG_SPEECH_OVERRIDES[rawTitle];
+  }
+
+  return rawTitle
+    // Strip redundant parenthetical mode tags like "(חיג'אז)" or "(מינור)"
+    .replace(/\s*\((חיג'אז|מינור|פריג'י|מז'ור)\)\s*/g, ' ')
+    // Pronounce "ה'" naturally as "הַשֵּׁם"
+    .replace(/(^|\s)ה'(?=\s|$)/g, '$1הַשֵּׁם')
+    // Replace slashes with natural pause
+    .replace(/\s*\/\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function formatScaleForSpeech(rawScale, categoryId) {
   if (!rawScale) return '';
-  // Strip any parenthetical mode tag (e.g. "B (חיג'אז)" -> "B")
   const cleaned = rawScale.replace(/\s*\([^)]*\)\s*/g, '').trim();
 
-  // Match root note (A-G), optional accidental (#, ♯, b, ♭), optional trailing 'm'
   const match = cleaned.match(/^([A-Ga-g])([#♯b♭]?)(m?)$/);
   if (!match) return cleaned;
 
@@ -43,6 +63,24 @@ export function formatScaleForSpeech(rawScale, categoryId) {
   return `${root}${accWord} ${modeWord}`;
 }
 
+export function formatCueForSpeech(item, saxMode = 'concert') {
+  if (!item) return '';
+  const targetScaleStr =
+    saxMode === 'eb'
+      ? item.info.ebWritten
+      : saxMode === 'bb'
+      ? item.info.bbWritten
+      : item.scale;
+
+  const songPart = formatSongForSpeech(item.song);
+  const scalePart = formatScaleForSpeech(targetScaleStr, item.categoryId);
+
+  if (songPart && scalePart) {
+    return `${songPart}, ${scalePart}`;
+  }
+  return songPart || scalePart;
+}
+
 export function cancelScaleSpeech() {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
@@ -54,14 +92,7 @@ export function speakRetrievalScale(item, saxMode = 'concert') {
     return;
   }
 
-  const targetScaleStr =
-    saxMode === 'eb'
-      ? item.info.ebWritten
-      : saxMode === 'bb'
-      ? item.info.bbWritten
-      : item.scale;
-
-  const phrase = formatScaleForSpeech(targetScaleStr, item.categoryId);
+  const phrase = formatCueForSpeech(item, saxMode);
   if (!phrase) return;
 
   window.speechSynthesis.cancel();
