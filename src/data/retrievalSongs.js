@@ -1,8 +1,15 @@
 /**
- * 40-Song Live Retrieval ("אימון שליפות") Dataset & Strict Unique-Song Balanced Generator.
- * 4 modal categories: Minor (29), Major (2), Hijaz (5), Phrygian (4).
+ * 40-Song Live Retrieval ("אימון שליפות") Dataset & Dual-Mode Balanced Generator.
  *
- * STRICT INVARIANT: Every generated session contains ZERO duplicate songs.
+ * Mode A (`all40`, default):
+ *   All 40 unique songs (29 minor, 2 major, 5 hijaz, 4 phrygian), each strictly ONCE.
+ *
+ * Mode B (`weighted`, custom Hijaz % slider 0%-100%):
+ *   - Non-Hijaz songs (minor, major, phrygian) NEVER repeat within a round.
+ *   - Hijaz songs CAN repeat across the session to hit the target H%, but every
+ *     repeat of a Hijaz song is guaranteed to use a DIFFERENT Hijaz scale (using a
+ *     randomized Latin-rectangle pairing across all 6 Hijaz scales).
+ *   - No song ever changes its native modal category.
  */
 
 export const SONG_CATEGORIES = {
@@ -165,7 +172,7 @@ function drawBalancedScales(allowedScales, count) {
 
 /**
  * Fairly distribute `target` unique song slots across non-Hijaz categories
- * without EVER exceeding each category's unique song cap.
+ * without EVER exceeding each category's unique song cap (29 minor, 2 major, 4 phrygian).
  */
 function distributeNonHijazFairly(target) {
   const caps = {
@@ -193,27 +200,50 @@ function distributeNonHijazFairly(target) {
 }
 
 /**
- * Generate a strictly duplicate-free shuffled retrieval setlist.
+ * Build `count` Hijaz (song, scale) pairs using a randomized Latin-rectangle deck.
+ * Guarantees:
+ * - Every Hijaz song appears equally (±1).
+ * - Every Hijaz scale (D, G, E, F, A, C) appears equally (±1).
+ * - For up to 30 Hijaz cards (5 songs × 6 scales), NO Hijaz song EVER repeats with the same scale!
+ */
+function buildHijazPairs(count) {
+  const songs = shuffleArray(SONG_CATEGORIES.hijaz.songs); // 5 songs
+  const scales = shuffleArray(SONG_CATEGORIES.hijaz.allowedScales); // 6 scales
+  const pairs = [];
+
+  for (let round = 0; pairs.length < count; round++) {
+    const songOrder = shuffleArray([0, 1, 2, 3, 4]);
+    for (const songIdx of songOrder) {
+      if (pairs.length >= count) break;
+      const scaleIdx = (songIdx + round) % scales.length;
+      pairs.push({
+        song: songs[songIdx],
+        scale: scales[scaleIdx],
+      });
+    }
+  }
+
+  return pairs;
+}
+
+/**
+ * Generate a shuffled retrieval setlist.
  *
- * - `distributionMode === 'all40'`: All 40 unique songs (29 minor, 2 major, 5 hijaz, 4 phrygian), each once.
- * - `distributionMode === 'weighted'`:
- *     • H = 0%: 0 Hijaz + all 35 other unique songs (each once).
- *     • H = 100%: ONLY the 5 unique Hijaz songs (each once).
- *     • 0 < H < 100%: Respects hard caps per category (max 5 hijaz, 2 major, 4 phrygian, 29 minor)
- *       so NO song ever repeats, while matching the target Hijaz percentage as closely as possible
- *       and splitting the remaining (100 - H)% equally among minor, major, and phrygian.
+ * - `distributionMode === 'all40'` (Default):
+ *     All 40 unique songs (29 minor, 2 major, 5 hijaz, 4 phrygian), each strictly ONCE.
+ * - `distributionMode === 'weighted'` (Custom Hijaz %):
+ *     • H = 0%: 0 Hijaz + all 35 unique non-Hijaz songs (each strictly once).
+ *     • H = 100%: 20 Hijaz cards cycling through the 5 Hijaz songs in DIFFERENT Hijaz scales.
+ *     • 0 < H < 100%: 30-card session with H% Hijaz (repeats allowed ONLY in different Hijaz scales)
+ *       and (100 - H)% split equally across minor, major, and phrygian (strictly NO repeats).
  */
 export function generateRetrievalSetlist({
   hijazPercent = 25,
-  distributionMode = 'all40', // 'all40' (default) | 'weighted'
+  distributionMode = 'all40',
 }) {
-  const maxHijaz = SONG_CATEGORIES.hijaz.songs.length; // 5
-  const maxNonHijaz =
-    SONG_CATEGORIES.minor.songs.length +
-    SONG_CATEGORIES.major.songs.length +
-    SONG_CATEGORIES.phrygian.songs.length; // 35
-
   let counts;
+  const CUSTOM_ROUND_SIZE = 30;
+  const FULL_HIJAZ_SIZE = 20;
 
   if (distributionMode === 'all40') {
     counts = {
@@ -233,32 +263,20 @@ export function generateRetrievalSetlist({
       };
     } else if (h === 100) {
       counts = {
-        hijaz: maxHijaz,
+        hijaz: FULL_HIJAZ_SIZE,
         minor: 0,
         major: 0,
         phrygian: 0,
       };
-    } else if (h <= (maxHijaz / (maxHijaz + maxNonHijaz)) * 100) {
-      // Below natural 12.5% share: keep all 35 non-Hijaz songs and scale Hijaz count down (1..5)
+    } else {
       const hijazCount = Math.max(
         1,
-        Math.min(maxHijaz, Math.round((maxNonHijaz * h) / (100 - h)))
+        Math.min(CUSTOM_ROUND_SIZE - 1, Math.round((CUSTOM_ROUND_SIZE * h) / 100))
       );
-      counts = {
-        hijaz: hijazCount,
-        minor: SONG_CATEGORIES.minor.songs.length,
-        major: SONG_CATEGORIES.major.songs.length,
-        phrygian: SONG_CATEGORIES.phrygian.songs.length,
-      };
-    } else {
-      // Above natural 12.5% share: use all 5 unique Hijaz songs and scale non-Hijaz count to match H%
-      const nonHijazTarget = Math.min(
-        maxNonHijaz,
-        Math.max(1, Math.round((maxHijaz * (100 - h)) / h))
-      );
+      const nonHijazTarget = CUSTOM_ROUND_SIZE - hijazCount;
       const nonHijazCounts = distributeNonHijazFairly(nonHijazTarget);
       counts = {
-        hijaz: maxHijaz,
+        hijaz: hijazCount,
         ...nonHijazCounts,
       };
     }
@@ -268,12 +286,12 @@ export function generateRetrievalSetlist({
   const batchSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   let seq = 0;
 
-  for (const catId of ['minor', 'major', 'hijaz', 'phrygian']) {
+  // 1. Non-Hijaz categories (STRICTLY unique songs, zero duplicates ever)
+  for (const catId of ['minor', 'major', 'phrygian']) {
     const count = counts[catId];
     if (count <= 0) continue;
 
     const cat = SONG_CATEGORIES[catId];
-    // Strict unique slice (count <= cat.songs.length is guaranteed)
     const pickedSongs = shuffleArray(cat.songs).slice(0, count);
     const pickedScales = drawBalancedScales(cat.allowedScales, count);
 
@@ -291,8 +309,41 @@ export function generateRetrievalSetlist({
     }
   }
 
+  // 2. Hijaz category (unique in all40; different-scale repeats in weighted mode)
+  if (counts.hijaz > 0) {
+    const cat = SONG_CATEGORIES.hijaz;
+    const hijazPairs = buildHijazPairs(counts.hijaz);
+    for (const pair of hijazPairs) {
+      items.push({
+        id: `hijaz-${seq++}-${batchSeed}`,
+        song: pair.song,
+        categoryId: 'hijaz',
+        categoryLabel: cat.label,
+        scale: pair.scale,
+        modeTag: cat.modeTag,
+        info: getRetrievalScaleInfo(pair.scale, 'hijaz'),
+      });
+    }
+  }
+
+  // Shuffle combined list and separate any consecutive identical Hijaz song names
+  const shuffled = shuffleArray(items);
+  for (let i = 1; i < shuffled.length; i++) {
+    if (shuffled[i].song === shuffled[i - 1].song) {
+      const swapIdx = shuffled.findIndex(
+        (cand, idx) =>
+          idx > i &&
+          cand.song !== shuffled[i - 1].song &&
+          cand.song !== shuffled[i].song
+      );
+      if (swapIdx !== -1) {
+        [shuffled[i], shuffled[swapIdx]] = [shuffled[swapIdx], shuffled[i]];
+      }
+    }
+  }
+
   return {
-    items: shuffleArray(items),
+    items: shuffled,
     counts,
   };
 }

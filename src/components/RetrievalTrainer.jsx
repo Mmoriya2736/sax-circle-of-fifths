@@ -145,7 +145,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
             <p className="text-xs text-slate-400">
               {distributionMode === 'all40'
                 ? 'כל 40 השירים הייחודיים מופיעים פעם אחת בלבד בסדר אקראי ועם סולמות חדשים בכל סבב.'
-                : `שאר האחוזים (${remainingPercent}%) מתחלקים שווה בשווה (${eachOtherPercent}% לכל סגנון) בין מינור, מז'ור ופריג'י — ללא חזרה על אותו שיר בסבב.`}
+                : `במצב מותאם אישית: שירי החיג'אז יכולים לחזור בסולמות חיג'אז שונים לתרגול ממוקד, בעוד שאר השירים (מינור, מז'ור ופריג'י) מופיעים פעם אחת בלבד ללא חזרות.`}
             </p>
           </div>
 
@@ -210,7 +210,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800/90 text-slate-200 border border-slate-700 font-bold">
-                סה&quot;כ בסבב: {items.length} שירים ייחודיים
+                סה&quot;כ בסבב: {items.length} שירים
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30 font-semibold">
                 <span className="w-2 h-2 rounded-full bg-orange-400" />
