@@ -22,22 +22,22 @@ import { speakRetrievalScale, cancelScaleSpeech } from '../utils/scaleSpeech';
 const CATEGORY_STYLES = {
   hijaz: {
     badge: 'bg-orange-500/20 text-orange-300 border-orange-500/45',
-    cardBorder: 'border-orange-500/35 from-orange-500/[0.08]',
+    cardBorder: 'border-orange-500/40',
     dot: 'bg-orange-400',
   },
   phrygian: {
     badge: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/45',
-    cardBorder: 'border-fuchsia-500/35 from-fuchsia-500/[0.08]',
+    cardBorder: 'border-fuchsia-500/40',
     dot: 'bg-fuchsia-400',
   },
   major: {
     badge: 'bg-amber-500/20 text-amber-300 border-amber-400/45',
-    cardBorder: 'border-amber-500/35 from-amber-500/[0.08]',
+    cardBorder: 'border-amber-500/40',
     dot: 'bg-amber-400',
   },
   minor: {
     badge: 'bg-sky-500/20 text-sky-300 border-sky-400/45',
-    cardBorder: 'border-sky-500/35 from-sky-500/[0.08]',
+    cardBorder: 'border-sky-500/40',
     dot: 'bg-sky-400',
   },
 };
@@ -216,7 +216,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
       </div>
 
       {/* Distribution Control Banner */}
-      <section className="rounded-2xl bg-slate-900/90 border border-amber-500/30 p-4 space-y-3.5">
+      <section className="rounded-2xl bg-[#111827] border border-amber-500/30 p-4 space-y-3.5 shadow-md">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -417,10 +417,10 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
         </div>
       </section>
 
-      {/* VIEW 1: Live Cue Card Drill (אחד-אחד) — Instant render, compact vertical rhythm */}
+      {/* VIEW 1: Live Cue Card Drill (אחד-אחד) — Solid mobile-safe surface, zero GPU compositing glitches */}
       {viewMode === 'cue' && currentCue && (
         <section
-          className={`rounded-3xl border bg-gradient-to-b to-slate-900/95 p-5 sm:p-6 text-center space-y-4 shadow-[0_16px_40px_rgba(0,0,0,0.45)] ${
+          className={`rounded-2xl border bg-[#111827] p-4 sm:p-6 text-center space-y-4 shadow-md ${
             CATEGORY_STYLES[currentCue.categoryId].cardBorder
           }`}
         >
@@ -439,7 +439,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               {currentCue.categoryLabel}
             </span>
 
-            <span className="font-mono-music text-slate-400 bg-slate-950/70 px-3 py-1 rounded-full border border-slate-800">
+            <span className="font-mono-music text-slate-400 bg-slate-950 px-3 py-1 rounded-full border border-slate-800">
               {cueIndex + 1} / {items.length}
             </span>
           </div>
@@ -451,7 +451,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
             </h3>
 
             {/* Huge Target Scale + Mode Badge */}
-            <div className="inline-flex flex-wrap items-center justify-center gap-3 px-6 py-3 rounded-2xl bg-slate-950/90 border border-amber-500/40 shadow-[0_0_24px_rgba(245,158,11,0.16)]">
+            <div className="inline-flex flex-wrap items-center justify-center gap-3 px-6 py-3 rounded-2xl bg-slate-950 border border-amber-500/40">
               <span
                 dir="ltr"
                 className="music-ltr font-mono-music text-4xl sm:text-5xl font-black text-amber-300 tracking-tight"
@@ -506,7 +506,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               type="button"
               disabled={cueIndex === 0}
               onClick={handlePrevCue}
-              className="inline-flex items-center gap-1.5 px-5 py-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-default border border-slate-700 text-sm font-bold text-slate-200 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-default border border-slate-700 text-sm font-bold text-slate-200 transition-colors cursor-pointer"
             >
               <SkipBack className="w-4 h-4" />
               <span>הקודם</span>
@@ -515,10 +515,10 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
             <button
               type="button"
               onClick={handleNextCue}
-              className={`inline-flex items-center gap-2 px-8 py-3.5 rounded-2xl active:scale-[0.98] text-base font-extrabold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-8 py-3.5 rounded-2xl text-base font-extrabold transition-colors cursor-pointer ${
                 isLastCue
-                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-[0_0_24px_rgba(16,185,129,0.4)]'
-                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-[0_0_24px_rgba(245,158,11,0.4)]'
+                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
               }`}
             >
               {isLastCue ? (
@@ -547,7 +547,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
 
       {/* VIEW 2: Full Shuffled Setlist (רשימה מלאה) */}
       {viewMode === 'list' && (
-        <section className="rounded-2xl bg-slate-900/85 border border-slate-800/85 p-4 sm:p-5 space-y-4">
+        <section className="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-4 shadow-md">
           {/* Round Completed Banner */}
           {isListComplete && (
             <div className="rounded-xl bg-emerald-950/55 border border-emerald-500/45 p-4 flex flex-wrap items-center justify-between gap-3">
