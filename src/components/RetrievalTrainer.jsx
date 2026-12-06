@@ -13,7 +13,10 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { generateRetrievalSetlist } from '../data/retrievalSongs';
+import {
+  generateRetrievalSetlist,
+  generateQuietSetlist,
+} from '../data/retrievalSongs';
 import { speakRetrievalScale, cancelScaleSpeech } from '../utils/scaleSpeech';
 
 const CATEGORY_STYLES = {
@@ -40,12 +43,30 @@ const CATEGORY_STYLES = {
 };
 
 export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
-  // Fresh random shuffle on every mount / page refresh (never frozen in localStorage)
+  // Sub-tab: 'upbeat' (קצבי - 40 songs) | 'quiet' (שקט - 19 songs)
+  const [subTab, setSubTab] = useState('upbeat');
+
+  // Fresh random shuffle on every mount / page refresh
   const [hijazPercent, setHijazPercent] = useState(25);
-  const [distributionMode, setDistributionMode] = useState('all40'); // 'all40' (default) | 'weighted'
+  const [majorPercent, setMajorPercent] = useState(30);
+  const [distributionMode, setDistributionMode] = useState('default'); // 'default' | 'weighted'
   const [viewMode, setViewMode] = useState('cue'); // 'cue' | 'list'
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [roundNumber, setRoundNumber] = useState(1);
+
+  const buildForState = useCallback((tab, distMode, hPct, mPct) => {
+    if (tab === 'quiet') {
+      return generateQuietSetlist({
+        majorPercent: mPct,
+        distributionMode: distMode === 'default' ? 'all19' : 'weighted',
+      });
+    }
+    return generateRetrievalSetlist({
+      hijazPercent: hPct,
+      distributionMode: distMode === 'default' ? 'all40' : 'weighted',
+    });
+  }, []);
+
   const [setlistData, setSetlistData] = useState(() =>
     generateRetrievalSetlist({ hijazPercent: 25, distributionMode: 'all40' })
   );
@@ -53,11 +74,14 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
   const [cueIndex, setCueIndex] = useState(0);
 
   const regenerate = useCallback(
-    (nextHijaz = hijazPercent, nextDistMode = distributionMode, bumpRound = false) => {
-      const next = generateRetrievalSetlist({
-        hijazPercent: nextHijaz,
-        distributionMode: nextDistMode,
-      });
+    (
+      nextTab = subTab,
+      nextDistMode = distributionMode,
+      nextH = hijazPercent,
+      nextM = majorPercent,
+      bumpRound = false
+    ) => {
+      const next = buildForState(nextTab, nextDistMode, nextH, nextM);
       setSetlistData(next);
       setCheckedIds(new Set());
       setCueIndex(0);
@@ -65,18 +89,32 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
         setRoundNumber((r) => r + 1);
       }
     },
-    [hijazPercent, distributionMode]
+    [subTab, distributionMode, hijazPercent, majorPercent, buildForState]
   );
 
-  const handleHijazChange = (val) => {
-    setHijazPercent(val);
+  const handleSwitchSubTab = (nextTab) => {
+    if (nextTab === subTab) return;
+    cancelScaleSpeech();
+    setSubTab(nextTab);
+    setDistributionMode('default');
+    setRoundNumber(1);
+    regenerate(nextTab, 'default', hijazPercent, majorPercent, false);
+  };
+
+  const handleSliderChange = (val) => {
     setDistributionMode('weighted');
-    regenerate(val, 'weighted', false);
+    if (subTab === 'quiet') {
+      setMajorPercent(val);
+      regenerate('quiet', 'weighted', hijazPercent, val, false);
+    } else {
+      setHijazPercent(val);
+      regenerate('upbeat', 'weighted', val, majorPercent, false);
+    }
   };
 
   const handleSwitchDistribution = (mode) => {
     setDistributionMode(mode);
-    regenerate(hijazPercent, mode, false);
+    regenerate(subTab, mode, hijazPercent, majorPercent, false);
   };
 
   const toggleChecked = (id) => {
@@ -93,29 +131,27 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
   const isLastCue = items.length > 0 && cueIndex === items.length - 1;
   const isListComplete = items.length > 0 && checkedIds.size === items.length;
 
-  // Advancing past the last card automatically starts a brand-new shuffled round with new random scales!
   const handleNextCue = useCallback(() => {
     if (items.length === 0) return;
     if (cueIndex >= items.length - 1) {
-      regenerate(hijazPercent, distributionMode, true);
+      regenerate(subTab, distributionMode, hijazPercent, majorPercent, true);
     } else {
       setCueIndex((idx) => idx + 1);
     }
-  }, [items.length, cueIndex, regenerate, hijazPercent, distributionMode]);
+  }, [items.length, cueIndex, regenerate, subTab, distributionMode, hijazPercent, majorPercent]);
 
   const handlePrevCue = useCallback(() => {
     if (items.length === 0) return;
     setCueIndex((idx) => (idx > 0 ? idx - 1 : 0));
   }, [items.length]);
 
-  // Automatic spoken scale announcement whenever cue card or sax transposition changes
+  // Automatic spoken song + scale announcement whenever cue card or sax transposition changes
   useEffect(() => {
     if (viewMode === 'cue' && voiceEnabled && currentCue) {
       speakRetrievalScale(currentCue, saxMode);
     }
   }, [viewMode, voiceEnabled, currentCue?.id, saxMode]);
 
-  // Cancel speech on unmount
   useEffect(() => {
     return () => cancelScaleSpeech();
   }, []);
@@ -138,20 +174,60 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [viewMode, handleNextCue, handlePrevCue]);
 
-  const remainingPercent = 100 - hijazPercent;
-  const eachOtherPercent = (remainingPercent / 3).toFixed(remainingPercent % 3 === 0 ? 0 : 1);
+  const isQuiet = subTab === 'quiet';
+  const activeSliderVal = isQuiet ? majorPercent : hijazPercent;
 
   return (
     <div className="space-y-5 animate-fade-slide-up">
-      {/* Hijaz Weight Range Slider Banner */}
+      {/* Sub-Tab Switcher: קצבי (Upbeat) vs שקט (Slow/Ballads) */}
+      <div className="flex items-center justify-center">
+        <div
+          role="tablist"
+          aria-label="סגנון אימון שליפות"
+          className="inline-flex p-1 rounded-full bg-slate-900/90 border border-slate-800 gap-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isQuiet}
+            onClick={() => handleSwitchSubTab('upbeat')}
+            className={`px-5 py-2 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              !isQuiet
+                ? 'bg-amber-500 text-slate-950 shadow-[0_0_14px_rgba(245,158,11,0.35)]'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+            }`}
+          >
+            קצבי (40 שירים)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isQuiet}
+            onClick={() => handleSwitchSubTab('quiet')}
+            className={`px-5 py-2 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              isQuiet
+                ? 'bg-amber-500 text-slate-950 shadow-[0_0_14px_rgba(245,158,11,0.35)]'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+            }`}
+          >
+            שקט (19 שירים)
+          </button>
+        </div>
+      </div>
+
+      {/* Distribution Control Banner */}
       <section className="rounded-2xl bg-slate-900/80 border border-amber-500/30 p-4 sm:p-5 backdrop-blur-sm space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400" />
               <h2 className="text-base sm:text-lg font-extrabold text-slate-50">
-                {distributionMode === 'all40'
-                  ? 'כל 40 השירים (ברירת מחדל — ללא חזרות)'
+                {distributionMode === 'default'
+                  ? isQuiet
+                    ? 'כל 19 השירים השקטים (ברירת מחדל — ללא חזרות)'
+                    : 'כל 40 השירים הקצביים (ברירת מחדל — ללא חזרות)'
+                  : isQuiet
+                  ? `אחוז שירי מז'ור באימון: ${majorPercent}%`
                   : `אחוז שירי חיג'אז באימון: ${hijazPercent}%`}
               </h2>
               <span className="text-[11px] font-mono-music px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 border border-slate-700">
@@ -159,9 +235,13 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               </span>
             </div>
             <p className="text-xs text-slate-400">
-              {distributionMode === 'all40'
-                ? 'כל 40 השירים הייחודיים מופיעים פעם אחת בלבד בסדר אקראי ועם סולמות חדשים בכל סבב.'
-                : `במצב מותאם אישית: שירי החיג'אז יכולים לחזור בסולמות חיג'אז שונים לתרגול ממוקד, בעוד שאר השירים (מינור, מז'ור ופריג'י) מופיעים פעם אחת בלבד ללא חזרות.`}
+              {distributionMode === 'default'
+                ? isQuiet
+                  ? 'כל 19 השירים הייחודיים מופיעים פעם אחת בלבד בסדר אקראי ועם סולמות חדשים בכל סבב.'
+                  : 'כל 40 השירים הייחודיים מופיעים פעם אחת בלבד בסדר אקראי ועם סולמות חדשים בכל סבב.'
+                : isQuiet
+                ? "במצב מותאם אישית: שירי המז'ור יכולים לחזור בסולמות מז'ור שונים לתרגול ממוקד, בעוד שירי המינור והחיג'אז מופיעים פעם אחת בלבד ללא חזרות."
+                : "במצב מותאם אישית: שירי החיג'אז יכולים לחזור בסולמות חיג'אז שונים לתרגול ממוקד, בעוד שאר השירים (מינור, מז'ור ופריג'י) מופיעים פעם אחת בלבד ללא חזרות."}
             </p>
           </div>
 
@@ -169,14 +249,14 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
             <div className="inline-flex p-1 rounded-full bg-slate-950/90 border border-slate-800 gap-0.5">
               <button
                 type="button"
-                onClick={() => handleSwitchDistribution('all40')}
+                onClick={() => handleSwitchDistribution('default')}
                 className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer ${
-                  distributionMode === 'all40'
+                  distributionMode === 'default'
                     ? 'bg-amber-500 text-slate-950'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                כל 40 השירים (ברירת מחדל)
+                {isQuiet ? 'כל 19 השירים (ברירת מחדל)' : 'כל 40 השירים (ברירת מחדל)'}
               </button>
               <button
                 type="button"
@@ -187,13 +267,15 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                לפי אחוז חיג&apos;אז
+                {isQuiet ? "לפי אחוז מז'ור" : "לפי אחוז חיג'אז"}
               </button>
             </div>
 
             <button
               type="button"
-              onClick={() => regenerate(hijazPercent, distributionMode, true)}
+              onClick={() =>
+                regenerate(subTab, distributionMode, hijazPercent, majorPercent, true)
+              }
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-[0_0_16px_rgba(245,158,11,0.3)] transition-all cursor-pointer"
             >
               <Shuffle className="w-3.5 h-3.5" />
@@ -202,7 +284,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
           </div>
         </div>
 
-        {/* Native RTL Hijaz Slider — visible ONLY in custom Hijaz percentage mode */}
+        {/* Native RTL Percentage Slider — visible ONLY in custom percentage mode */}
         <div className="space-y-2">
           {distributionMode === 'weighted' && (
             <div className="flex items-center gap-3" dir="rtl">
@@ -212,9 +294,9 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
                 min="0"
                 max="100"
                 step="5"
-                value={hijazPercent}
-                onChange={(e) => handleHijazChange(Number(e.target.value))}
-                aria-label="אחוז שירי חיג'אז באימון"
+                value={activeSliderVal}
+                onChange={(e) => handleSliderChange(Number(e.target.value))}
+                aria-label={isQuiet ? "אחוז שירי מז'ור באימון" : "אחוז שירי חיג'אז באימון"}
                 dir="rtl"
                 className="brass-slider flex-1 cursor-pointer"
               />
@@ -230,27 +312,29 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800/90 text-slate-200 border border-slate-700 font-bold">
                 סה&quot;כ בסבב: {items.length} שירים
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30 font-semibold">
-                <span className="w-2 h-2 rounded-full bg-orange-400" />
-                חיג&apos;אז: {setlistData.counts.hijaz}
-              </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 font-semibold">
                 <span className="w-2 h-2 rounded-full bg-sky-400" />
-                מינור: {setlistData.counts.minor}
+                מינור: {setlistData.counts.minor || 0}
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">
                 <span className="w-2 h-2 rounded-full bg-amber-400" />
-                מז&apos;ור: {setlistData.counts.major}
+                מז&apos;ור: {setlistData.counts.major || 0}
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30 font-semibold">
-                <span className="w-2 h-2 rounded-full bg-fuchsia-400" />
-                פריג&apos;י: {setlistData.counts.phrygian}
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30 font-semibold">
+                <span className="w-2 h-2 rounded-full bg-orange-400" />
+                חיג&apos;אז: {setlistData.counts.hijaz || 0}
               </span>
+              {!isQuiet && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30 font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-fuchsia-400" />
+                  פריג&apos;י: {setlistData.counts.phrygian || 0}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
-        {/* Bottom Controls: View Switcher + Sax Transposition */}
+        {/* Bottom Controls: View Switcher + Voice Toggle + Sax Transposition */}
         <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
           {/* Dual View Switcher */}
           <div className="inline-flex p-1 rounded-full bg-slate-950/90 border border-slate-800 gap-0.5">
@@ -452,7 +536,11 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
           </div>
 
           <p className="text-[11px] text-slate-500">
-            טיפ לבמה: לחץ על מקש <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-music">Space</kbd> כדי לעבור מיד לשיר הבא (בסיום הסבב יתבצע ערבוב חדש אוטומטית)
+            טיפ לבמה: לחץ על מקש{' '}
+            <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-music">
+              Space
+            </kbd>{' '}
+            כדי לעבור מיד לשיר הבא (בסיום הסבב יתבצע ערבוב חדש אוטומטית)
           </p>
         </section>
       )}
@@ -471,7 +559,9 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               </div>
               <button
                 type="button"
-                onClick={() => regenerate(hijazPercent, distributionMode, true)}
+                onClick={() =>
+                  regenerate(subTab, distributionMode, hijazPercent, majorPercent, true)
+                }
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer transition-colors"
               >
                 <Shuffle className="w-3.5 h-3.5" />
@@ -501,7 +591,9 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               )}
               <button
                 type="button"
-                onClick={() => regenerate(hijazPercent, distributionMode, true)}
+                onClick={() =>
+                  regenerate(subTab, distributionMode, hijazPercent, majorPercent, true)
+                }
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-xs font-bold text-amber-200 cursor-pointer"
               >
                 <Shuffle className="w-3.5 h-3.5" />
@@ -558,8 +650,8 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
                           speakRetrievalScale(item, saxMode);
                         }
                       }}
-                      title="השמע סולם בקול"
-                      aria-label={`השמע סולם עבור ${item.song}`}
+                      title="השמע שיר וסולם בקול"
+                      aria-label={`השמע שיר וסולם עבור ${item.song}`}
                       className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-amber-500/20 text-slate-400 hover:text-amber-300 border border-slate-700/80 transition-colors cursor-pointer"
                     >
                       <Volume2 className="w-3.5 h-3.5" />

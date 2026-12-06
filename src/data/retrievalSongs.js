@@ -87,6 +87,50 @@ export const SONG_CATEGORIES = {
   },
 };
 
+export const QUIET_SONG_CATEGORIES = {
+  minor: {
+    id: 'minor',
+    label: 'מינור',
+    modeTag: null,
+    allowedScales: ['Gm', 'Em', 'Am', 'Dm', 'Cm', 'Fm', 'Bm'],
+    songs: [
+      "ניגון ברדיצ'ב",
+      'ניגון הבעש"ט',
+      'שערי שמיים',
+      'התנערי',
+      'יהי שלום',
+      'ממקומך×2',
+      'אלי אתה',
+      'תתן אחרית',
+      'אם אשכחך(שוואקי)',
+      'אם אשכחך 2',
+      'אהבת עולם',
+      'לב טהור',
+      'השבעתי',
+    ],
+  },
+  major: {
+    id: 'major',
+    label: "מז'ור",
+    modeTag: null,
+    allowedScales: ['C', 'G', 'F', 'Bb', 'D', 'A', 'Eb'],
+    songs: [
+      'ניגון חופה',
+      'אשת חיל(שוואקי)',
+      'ברכת כלה(שוואקי)',
+      'בואי בשלום(שוואקי)',
+      'אחותנו',
+    ],
+  },
+  hijaz: {
+    id: 'hijaz',
+    label: "חיג'אז",
+    modeTag: "(חיג'אז)",
+    allowedScales: ['D', 'G', 'E', 'F', 'A', 'C'],
+    songs: ['4 בבות'],
+  },
+};
+
 const SCALE_META = {
   C: { sig: '0', eb: 'A', bb: 'D' },
   G: { sig: '1♯', eb: 'E', bb: 'A' },
@@ -330,6 +374,162 @@ export function generateRetrievalSetlist({
   }
 
   // Shuffle combined list and guarantee no two consecutive cards have the same song name
+  const shuffled = shuffleArray(items);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 1; i < shuffled.length; i++) {
+      if (shuffled[i].song === shuffled[i - 1].song) {
+        const swapIdx = shuffled.findIndex((cand, idx) => {
+          if (idx === i || idx === i - 1) return false;
+          const prevOk = idx === 0 || shuffled[idx - 1].song !== shuffled[i].song;
+          const nextOk = idx === shuffled.length - 1 || shuffled[idx + 1].song !== shuffled[i].song;
+          const targetOk =
+            cand.song !== shuffled[i - 1].song &&
+            (i === shuffled.length - 1 || cand.song !== shuffled[i + 1].song);
+          return prevOk && nextOk && targetOk;
+        });
+        if (swapIdx !== -1) {
+          [shuffled[i], shuffled[swapIdx]] = [shuffled[swapIdx], shuffled[i]];
+        }
+      }
+    }
+  }
+
+  return {
+    items: shuffled,
+    counts,
+  };
+}
+
+/**
+ * Generalized randomized Latin-rectangle pairing for any (songs, scales) pool.
+ * Guarantees zero duplicate (song, scale) pairs up to songs.length * scales.length.
+ */
+function buildLatinPairs(songPool, scalePool, count) {
+  const songs = shuffleArray(songPool);
+  const scales = shuffleArray(scalePool);
+  const pairs = [];
+  const indices = songs.map((_, i) => i);
+
+  for (let round = 0; pairs.length < count; round++) {
+    const songOrder = shuffleArray(indices);
+    for (const songIdx of songOrder) {
+      if (pairs.length >= count) break;
+      const scaleIdx = (songIdx + round) % scales.length;
+      pairs.push({
+        song: songs[songIdx],
+        scale: scales[scaleIdx],
+      });
+    }
+  }
+  return pairs;
+}
+
+/**
+ * Generate a shuffled Quiet/Ballad (`שקט`) retrieval setlist (19 unique songs total).
+ *
+ * - `distributionMode === 'all19'` (Default):
+ *     All 19 unique quiet songs (13 minor, 5 major, 1 hijaz), each strictly ONCE.
+ * - `distributionMode === 'weighted'` (Custom Major % slider 0%-100%):
+ *     • M = 0%: 0 Major + all 14 unique non-Major songs (13 minor + 1 hijaz) = 14 songs.
+ *     • 5% <= M <= 70%: 19-song round (majorCount = round(19 * M/100), remaining unique minor+hijaz).
+ *     • 70% < M <= 100%: smoothly scales up to 35 unique (Major song, Major scale) pairs at 100%.
+ *     Zero duplicate (song, scale) pairs and no back-to-back same song!
+ */
+export function generateQuietSetlist({
+  majorPercent = 30,
+  distributionMode = 'all19',
+}) {
+  const MAX_MINOR = QUIET_SONG_CATEGORIES.minor.songs.length; // 13
+  const MAX_HIJAZ = QUIET_SONG_CATEGORIES.hijaz.songs.length; // 1
+  const MAX_NON_MAJOR = MAX_MINOR + MAX_HIJAZ; // 14
+  const MAX_UNIQUE_MAJOR_PAIRS =
+    QUIET_SONG_CATEGORIES.major.songs.length *
+    QUIET_SONG_CATEGORIES.major.allowedScales.length; // 5 * 7 = 35
+
+  let counts;
+
+  if (distributionMode === 'all19') {
+    counts = {
+      minor: MAX_MINOR,
+      major: QUIET_SONG_CATEGORIES.major.songs.length,
+      hijaz: MAX_HIJAZ,
+    };
+  } else {
+    const m = Math.max(0, Math.min(100, majorPercent));
+    if (m === 0) {
+      counts = { major: 0, minor: MAX_MINOR, hijaz: MAX_HIJAZ };
+    } else if (m <= 70) {
+      const majorCount = Math.max(1, Math.round((19 * m) / 100));
+      const nonMajorTarget = Math.min(MAX_NON_MAJOR, 19 - majorCount);
+      const hijazCount = nonMajorTarget >= 2 ? 1 : nonMajorTarget === 1 && Math.random() < 1 / 14 ? 1 : 0;
+      const minorCount = Math.min(MAX_MINOR, nonMajorTarget - hijazCount);
+      counts = { major: majorCount, minor: minorCount, hijaz: hijazCount };
+    } else if (m >= 100) {
+      counts = { major: MAX_UNIQUE_MAJOR_PAIRS, minor: 0, hijaz: 0 };
+    } else {
+      // Smooth step progression from 75% to 95% up to 35 unique Major pairs
+      const stepMap = {
+        75: 24,
+        80: 28,
+        85: 30,
+        90: 32,
+        95: 34,
+      };
+      const majorCount = stepMap[m] || Math.min(MAX_UNIQUE_MAJOR_PAIRS, Math.round(19 + ((m - 70) / 30) * 16));
+      const nonMajorTarget = Math.min(
+        MAX_NON_MAJOR,
+        Math.max(1, Math.round((majorCount * (100 - m)) / m))
+      );
+      const hijazCount = nonMajorTarget >= 2 ? 1 : 0;
+      const minorCount = Math.min(MAX_MINOR, nonMajorTarget - hijazCount);
+      counts = { major: majorCount, minor: minorCount, hijaz: hijazCount };
+    }
+  }
+
+  const items = [];
+  const batchSeed = `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  let seq = 0;
+
+  // Non-Major categories (strictly unique songs)
+  for (const catId of ['minor', 'hijaz']) {
+    const count = counts[catId];
+    if (count <= 0) continue;
+    const cat = QUIET_SONG_CATEGORIES[catId];
+    const pickedSongs = shuffleArray(cat.songs).slice(0, count);
+    const pickedScales = drawBalancedScales(cat.allowedScales, count);
+
+    for (let i = 0; i < pickedSongs.length; i++) {
+      const scale = pickedScales[i];
+      items.push({
+        id: `${catId}-${seq++}-${batchSeed}`,
+        song: pickedSongs[i],
+        categoryId: catId,
+        categoryLabel: cat.label,
+        scale,
+        modeTag: cat.modeTag,
+        info: getRetrievalScaleInfo(scale, catId),
+      });
+    }
+  }
+
+  // Major category (unique in all19; Latin-rectangle different-scale pairs in weighted mode)
+  if (counts.major > 0) {
+    const cat = QUIET_SONG_CATEGORIES.major;
+    const majorPairs = buildLatinPairs(cat.songs, cat.allowedScales, counts.major);
+    for (const pair of majorPairs) {
+      items.push({
+        id: `major-${seq++}-${batchSeed}`,
+        song: pair.song,
+        categoryId: 'major',
+        categoryLabel: cat.label,
+        scale: pair.scale,
+        modeTag: cat.modeTag,
+        info: getRetrievalScaleInfo(pair.scale, 'major'),
+      });
+    }
+  }
+
+  // Shuffle combined list and guarantee no two consecutive cards share the same song name
   const shuffled = shuffleArray(items);
   for (let pass = 0; pass < 3; pass++) {
     for (let i = 1; i < shuffled.length; i++) {

@@ -14,9 +14,10 @@ A responsive, dark-mode web application in **Hebrew (RTL)** for practicing the *
 - **Reference Modal:** Instant access to both the full labeled Circle of Fifths diagram and a complete 13-Major / 13-Minor key signature table.
 
 ### Live Song & Key Retrieval Trainer (`אימון שליפות`)
-- **40-Song Modal Repertoire:** Organized across Minor (29), Major (2), Hijaz (5), and Phrygian (4) categories with balanced round-robin scale assignment.
+- **Two Dedicated Repertoires:**
+  - **`קצבי` (40 Upbeat Songs):** Minor (29), Major (2), Hijaz (5), and Phrygian (4) with optional customizable Hijaz focus (`0%–100%`).
+  - **`שקט` (19 Slow / Ballad Songs):** Minor (13), Major (5), and Hijaz (1) with optional customizable Major focus (`0%–100%`).
 - **Dual Practice Views:** Switch between **Live Cue Card Drill** (stage-readable cards with Spacebar shortcut) and **Full Shuffled Setlist** (with checkable rows).
-- **Customizable Hijaz Focus:** Practice all 40 unique songs once or dial in a custom Hijaz percentage (`0%–100%`).
 - **Hebrew Spoken Announcements (`he-IL`):** Automatically announces both the song title and the target scale (with manual replay and an independent mute toggle).
 
 ### Saxophone Transposition & Audio
