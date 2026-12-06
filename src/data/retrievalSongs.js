@@ -99,11 +99,12 @@ export const QUIET_SONG_CATEGORIES = {
       'שערי שמיים',
       'התנערי',
       'יהי שלום',
-      'ממקומך×2',
+      'ממקומך קדושה',
+      'ממקומך רמת גן',
       'אלי אתה',
       'תתן אחרית',
       'אם אשכחך(שוואקי)',
-      'אם אשכחך 2',
+      'אם אשכחך סעודה שלישית',
       'אהבת עולם',
       'לב טהור',
       'השבעתי',
@@ -425,30 +426,30 @@ function buildLatinPairs(songPool, scalePool, count) {
 }
 
 /**
- * Generate a shuffled Quiet/Ballad (`שקט`) retrieval setlist (19 unique songs total).
+ * Generate a shuffled Quiet/Ballad (`שקט`) retrieval setlist (20 unique songs total).
  *
- * - `distributionMode === 'all19'` (Default):
- *     All 19 unique quiet songs (13 minor, 5 major, 1 hijaz), each strictly ONCE.
+ * - `distributionMode === 'all20'` (Default):
+ *     All 20 unique quiet songs (14 minor, 5 major, 1 hijaz), each strictly ONCE.
  * - `distributionMode === 'weighted'` (Custom Major % slider 0%-100%):
- *     • M = 0%: 0 Major + all 14 unique non-Major songs (13 minor + 1 hijaz) = 14 songs.
- *     • 5% <= M <= 70%: 19-song round (majorCount = round(19 * M/100), remaining unique minor+hijaz).
- *     • 70% < M <= 100%: smoothly scales up to 35 unique (Major song, Major scale) pairs at 100%.
+ *     • M = 0%: 0 Major + all 15 unique non-Major songs (14 minor + 1 hijaz) = 15 songs.
+ *     • 5% <= M <= 75%: 20-song round (majorCount = round(20 * M/100), remaining unique minor+hijaz).
+ *     • 75% < M <= 100%: smoothly scales up to 35 unique (Major song, Major scale) pairs at 100%.
  *     Zero duplicate (song, scale) pairs and no back-to-back same song!
  */
 export function generateQuietSetlist({
   majorPercent = 30,
-  distributionMode = 'all19',
+  distributionMode = 'all20',
 }) {
-  const MAX_MINOR = QUIET_SONG_CATEGORIES.minor.songs.length; // 13
+  const MAX_MINOR = QUIET_SONG_CATEGORIES.minor.songs.length; // 14
   const MAX_HIJAZ = QUIET_SONG_CATEGORIES.hijaz.songs.length; // 1
-  const MAX_NON_MAJOR = MAX_MINOR + MAX_HIJAZ; // 14
+  const MAX_NON_MAJOR = MAX_MINOR + MAX_HIJAZ; // 15
   const MAX_UNIQUE_MAJOR_PAIRS =
     QUIET_SONG_CATEGORIES.major.songs.length *
     QUIET_SONG_CATEGORIES.major.allowedScales.length; // 5 * 7 = 35
 
   let counts;
 
-  if (distributionMode === 'all19') {
+  if (distributionMode === 'all20' || distributionMode === 'all19') {
     counts = {
       minor: MAX_MINOR,
       major: QUIET_SONG_CATEGORIES.major.songs.length,
@@ -458,24 +459,25 @@ export function generateQuietSetlist({
     const m = Math.max(0, Math.min(100, majorPercent));
     if (m === 0) {
       counts = { major: 0, minor: MAX_MINOR, hijaz: MAX_HIJAZ };
-    } else if (m <= 70) {
-      const majorCount = Math.max(1, Math.round((19 * m) / 100));
-      const nonMajorTarget = Math.min(MAX_NON_MAJOR, 19 - majorCount);
-      const hijazCount = nonMajorTarget >= 2 ? 1 : nonMajorTarget === 1 && Math.random() < 1 / 14 ? 1 : 0;
+    } else if (m <= 75) {
+      const majorCount = Math.max(1, Math.round((20 * m) / 100));
+      const nonMajorTarget = Math.min(MAX_NON_MAJOR, 20 - majorCount);
+      const hijazCount =
+        nonMajorTarget >= 2 ? 1 : nonMajorTarget === 1 && Math.random() < 1 / 15 ? 1 : 0;
       const minorCount = Math.min(MAX_MINOR, nonMajorTarget - hijazCount);
       counts = { major: majorCount, minor: minorCount, hijaz: hijazCount };
     } else if (m >= 100) {
       counts = { major: MAX_UNIQUE_MAJOR_PAIRS, minor: 0, hijaz: 0 };
     } else {
-      // Smooth step progression from 75% to 95% up to 35 unique Major pairs
+      // Smooth step progression from 80% to 95% up to 35 unique Major pairs
       const stepMap = {
-        75: 24,
         80: 28,
         85: 30,
         90: 32,
         95: 34,
       };
-      const majorCount = stepMap[m] || Math.min(MAX_UNIQUE_MAJOR_PAIRS, Math.round(19 + ((m - 70) / 30) * 16));
+      const majorCount =
+        stepMap[m] || Math.min(MAX_UNIQUE_MAJOR_PAIRS, Math.round(20 + ((m - 75) / 25) * 15));
       const nonMajorTarget = Math.min(
         MAX_NON_MAJOR,
         Math.max(1, Math.round((majorCount * (100 - m)) / m))

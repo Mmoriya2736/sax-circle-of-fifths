@@ -16,7 +16,7 @@ A responsive, dark-mode web application in **Hebrew (RTL)** for practicing the *
 ### Live Song & Key Retrieval Trainer (`אימון שליפות`)
 - **Two Dedicated Repertoires:**
   - **`קצבי` (40 Upbeat Songs):** Minor (29), Major (2), Hijaz (5), and Phrygian (4) with optional customizable Hijaz focus (`0%–100%`).
-  - **`שקט` (19 Slow / Ballad Songs):** Minor (13), Major (5), and Hijaz (1) with optional customizable Major focus (`0%–100%`).
+  - **`שקט` (20 Slow / Ballad Songs):** Minor (14), Major (5), and Hijaz (1) with optional customizable Major focus (`0%–100%`).
 - **Dual Practice Views:** Switch between **Live Cue Card Drill** (stage-readable cards with Spacebar shortcut) and **Full Shuffled Setlist** (with checkable rows).
 - **Hebrew Spoken Announcements (`he-IL`):** Automatically announces both the song title and the target scale (with manual replay and an independent mute toggle).
 

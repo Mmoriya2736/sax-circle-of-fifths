@@ -43,7 +43,7 @@ const CATEGORY_STYLES = {
 };
 
 export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
-  // Sub-tab: 'upbeat' (קצבי - 40 songs) | 'quiet' (שקט - 19 songs)
+  // Sub-tab: 'upbeat' (קצבי - 40 songs) | 'quiet' (שקט - 20 songs)
   const [subTab, setSubTab] = useState('upbeat');
 
   // Fresh random shuffle on every mount / page refresh
@@ -58,7 +58,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
     if (tab === 'quiet') {
       return generateQuietSetlist({
         majorPercent: mPct,
-        distributionMode: distMode === 'default' ? 'all19' : 'weighted',
+        distributionMode: distMode === 'default' ? 'all20' : 'weighted',
       });
     }
     return generateRetrievalSetlist({
@@ -178,20 +178,20 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
   const activeSliderVal = isQuiet ? majorPercent : hijazPercent;
 
   return (
-    <div className="space-y-5 animate-fade-slide-up">
+    <div className="space-y-4">
       {/* Sub-Tab Switcher: קצבי (Upbeat) vs שקט (Slow/Ballads) */}
       <div className="flex items-center justify-center">
         <div
           role="tablist"
           aria-label="סגנון אימון שליפות"
-          className="inline-flex p-1 rounded-full bg-slate-900/90 border border-slate-800 gap-1"
+          className="inline-flex p-1 rounded-full bg-slate-900 border border-slate-800 gap-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={!isQuiet}
             onClick={() => handleSwitchSubTab('upbeat')}
-            className={`px-5 py-2 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+            className={`px-5 py-2 rounded-full text-xs sm:text-sm font-extrabold transition-colors cursor-pointer ${
               !isQuiet
                 ? 'bg-amber-500 text-slate-950 shadow-[0_0_14px_rgba(245,158,11,0.35)]'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
@@ -204,19 +204,19 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
             role="tab"
             aria-selected={isQuiet}
             onClick={() => handleSwitchSubTab('quiet')}
-            className={`px-5 py-2 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+            className={`px-5 py-2 rounded-full text-xs sm:text-sm font-extrabold transition-colors cursor-pointer ${
               isQuiet
                 ? 'bg-amber-500 text-slate-950 shadow-[0_0_14px_rgba(245,158,11,0.35)]'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
             }`}
           >
-            שקט (19 שירים)
+            שקט (20 שירים)
           </button>
         </div>
       </div>
 
       {/* Distribution Control Banner */}
-      <section className="rounded-2xl bg-slate-900/80 border border-amber-500/30 p-4 sm:p-5 backdrop-blur-sm space-y-4">
+      <section className="rounded-2xl bg-slate-900/90 border border-amber-500/30 p-4 space-y-3.5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -224,7 +224,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               <h2 className="text-base sm:text-lg font-extrabold text-slate-50">
                 {distributionMode === 'default'
                   ? isQuiet
-                    ? 'כל 19 השירים השקטים (ברירת מחדל — ללא חזרות)'
+                    ? 'כל 20 השירים השקטים (ברירת מחדל — ללא חזרות)'
                     : 'כל 40 השירים הקצביים (ברירת מחדל — ללא חזרות)'
                   : isQuiet
                   ? `אחוז שירי מז'ור באימון: ${majorPercent}%`
@@ -237,7 +237,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
             <p className="text-xs text-slate-400">
               {distributionMode === 'default'
                 ? isQuiet
-                  ? 'כל 19 השירים הייחודיים מופיעים פעם אחת בלבד בסדר אקראי ועם סולמות חדשים בכל סבב.'
+                  ? 'כל 20 השירים הייחודיים מופיעים פעם אחת בלבד בסדר אקראי ועם סולמות חדשים בכל סבב.'
                   : 'כל 40 השירים הייחודיים מופיעים פעם אחת בלבד בסדר אקראי ועם סולמות חדשים בכל סבב.'
                 : isQuiet
                 ? "במצב מותאם אישית: שירי המז'ור יכולים לחזור בסולמות מז'ור שונים לתרגול ממוקד, בעוד שירי המינור והחיג'אז מופיעים פעם אחת בלבד ללא חזרות."
@@ -250,13 +250,13 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
               <button
                 type="button"
                 onClick={() => handleSwitchDistribution('default')}
-                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer ${
                   distributionMode === 'default'
                     ? 'bg-amber-500 text-slate-950'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                {isQuiet ? 'כל 19 השירים (ברירת מחדל)' : 'כל 40 השירים (ברירת מחדל)'}
+                {isQuiet ? 'כל 20 השירים (ברירת מחדל)' : 'כל 40 השירים (ברירת מחדל)'}
               </button>
               <button
                 type="button"
@@ -417,10 +417,10 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
         </div>
       </section>
 
-      {/* VIEW 1: Live Cue Card Drill (אחד-אחד) */}
+      {/* VIEW 1: Live Cue Card Drill (אחד-אחד) — Instant render, compact vertical rhythm */}
       {viewMode === 'cue' && currentCue && (
         <section
-          className={`rounded-3xl border bg-gradient-to-b to-slate-900/90 p-6 sm:p-10 backdrop-blur-sm text-center space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.45)] ${
+          className={`rounded-3xl border bg-gradient-to-b to-slate-900/95 p-5 sm:p-6 text-center space-y-4 shadow-[0_16px_40px_rgba(0,0,0,0.45)] ${
             CATEGORY_STYLES[currentCue.categoryId].cardBorder
           }`}
         >
@@ -445,13 +445,13 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
           </div>
 
           {/* Stage-Readable Song Name */}
-          <div className="py-2 sm:py-4 space-y-4">
-            <h3 className="text-3xl sm:text-5xl font-extrabold text-slate-50 tracking-tight leading-tight">
+          <div className="py-1 sm:py-2 space-y-3.5">
+            <h3 className="text-3xl sm:text-4xl font-extrabold text-slate-50 tracking-tight leading-tight">
               {currentCue.song}
             </h3>
 
             {/* Huge Target Scale + Mode Badge */}
-            <div className="inline-flex flex-wrap items-center justify-center gap-3 px-6 py-3.5 rounded-2xl bg-slate-950/85 border border-amber-500/40 shadow-[0_0_28px_rgba(245,158,11,0.16)]">
+            <div className="inline-flex flex-wrap items-center justify-center gap-3 px-6 py-3 rounded-2xl bg-slate-950/90 border border-amber-500/40 shadow-[0_0_24px_rgba(245,158,11,0.16)]">
               <span
                 dir="ltr"
                 className="music-ltr font-mono-music text-4xl sm:text-5xl font-black text-amber-300 tracking-tight"
@@ -470,7 +470,7 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
             </div>
 
             {/* Replay Voice Button & Optional Sax Transposition */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => speakRetrievalScale(currentCue, saxMode)}
@@ -547,10 +547,10 @@ export default function RetrievalTrainer({ saxMode, onSaxModeChange }) {
 
       {/* VIEW 2: Full Shuffled Setlist (רשימה מלאה) */}
       {viewMode === 'list' && (
-        <section className="rounded-2xl bg-slate-900/70 border border-slate-800/85 p-4 sm:p-5 backdrop-blur-sm space-y-4">
+        <section className="rounded-2xl bg-slate-900/85 border border-slate-800/85 p-4 sm:p-5 space-y-4">
           {/* Round Completed Banner */}
           {isListComplete && (
-            <div className="rounded-xl bg-emerald-950/55 border border-emerald-500/45 p-4 flex flex-wrap items-center justify-between gap-3 animate-fade-slide-up">
+            <div className="rounded-xl bg-emerald-950/55 border border-emerald-500/45 p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
                 <span className="text-sm font-bold text-emerald-200">
