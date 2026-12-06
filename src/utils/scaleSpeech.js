@@ -1,11 +1,12 @@
 /**
  * Single-Voice Israeli Hebrew (`he-IL`) TTS helper for live saxophone retrieval ("אימון שליפות").
- * Speaks the entire phrase (`[Hebrew Song Title], [Scale]`) strictly with a Hebrew voice (`he-IL`),
- * using Israeli Hebrew phonetic spellings for international note letters (`אֶיי`, `בִּי`, `סִי`, `דִּי`, `אִי`, `אֶף`, `גִ'י`).
+ * Preloads & caches the best Hebrew voice on module load for zero desktop latency,
+ * and uses `"A."` inside `he-IL` so both Android Google Hebrew TTS and Windows Hebrew TTS
+ * pronounce the letter A cleanly without collapsing into "אי" (E).
  */
 
 const HEBREW_NOTE_ROOTS = {
-  A: 'אֶיי',
+  A: 'A.',
   B: 'בִּי',
   C: 'סִי',
   D: 'דִּי',
@@ -27,6 +28,35 @@ const SONG_SPEECH_OVERRIDES = {
   'ברכת כלה(שוואקי)': 'בִּרְכַּת כַּלָּה',
   'בואי בשלום(שוואקי)': 'בּוֹאִי בְּשָׁלוֹם',
 };
+
+let cachedHebrewVoice = null;
+
+function refreshCachedHebrewVoice() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices || voices.length === 0) return cachedHebrewVoice;
+
+  const heVoices = voices.filter(
+    (v) => v.lang && v.lang.toLowerCase().startsWith('he')
+  );
+  if (heVoices.length === 0) return null;
+
+  cachedHebrewVoice =
+    heVoices.find((v) => /google|microsoft|asaf|hila|avri/i.test(v.name)) ||
+    heVoices.find((v) => v.lang.toLowerCase() === 'he-il') ||
+    heVoices[0];
+
+  return cachedHebrewVoice;
+}
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  refreshCachedHebrewVoice();
+  if (typeof window.speechSynthesis.addEventListener === 'function') {
+    window.speechSynthesis.addEventListener('voiceschanged', refreshCachedHebrewVoice);
+  } else {
+    window.speechSynthesis.onvoiceschanged = refreshCachedHebrewVoice;
+  }
+}
 
 export function formatSongForSpeech(rawTitle) {
   if (!rawTitle) return '';
@@ -110,12 +140,9 @@ export function speakRetrievalScale(item, saxMode = 'concert') {
   utterance.pitch = 1.0;
   utterance.volume = 1.0;
 
-  const voices = window.speechSynthesis.getVoices();
-  const heVoice = voices.find(
-    (v) => v.lang && v.lang.toLowerCase().startsWith('he')
-  );
-  if (heVoice) {
-    utterance.voice = heVoice;
+  const voice = cachedHebrewVoice || refreshCachedHebrewVoice();
+  if (voice) {
+    utterance.voice = voice;
   }
 
   window.speechSynthesis.speak(utterance);
