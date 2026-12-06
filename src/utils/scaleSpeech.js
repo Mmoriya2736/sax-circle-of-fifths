@@ -1,17 +1,11 @@
 /**
- * Spoken Hebrew (`he-IL`) TTS helper for live saxophone retrieval ("אימון שליפות").
- * Speaks BOTH the Hebrew song title and the target scale using international letter phonetics.
+ * Dual-language (`he-IL` song title -> `en-US` scale) TTS helper for live saxophone retrieval ("אימון שליפות").
+ *
+ * Part 1: Speaks the Hebrew song title using `he-IL`.
+ * Part 2: Immediately on `onend`, speaks the target scale using literal English note letters
+ *         (`A minor`, `B flat major`, `F sharp minor`, `D Hijaz`, `G Phrygian`) in `en-US`
+ *         so root `A` is always pronounced cleanly on both desktop and Android/iOS.
  */
-
-const HEBREW_NOTE_ROOTS = {
-  A: 'איי',
-  B: 'בִּי',
-  C: 'סִי',
-  D: 'דִּי',
-  E: 'אִי',
-  F: 'אֶף',
-  G: "גִ'י",
-};
 
 const SONG_SPEECH_OVERRIDES = {
   'אי אי אי אי (עוווד ישמע)': 'עוֹד יִשָּׁמַע',
@@ -27,6 +21,8 @@ const SONG_SPEECH_OVERRIDES = {
   'בואי בשלום(שוואקי)': 'בּוֹאִי בְּשָׁלוֹם',
 };
 
+let activeSpeechToken = 0;
+
 export function formatSongForSpeech(rawTitle) {
   if (!rawTitle) return '';
   if (SONG_SPEECH_OVERRIDES[rawTitle]) {
@@ -34,11 +30,8 @@ export function formatSongForSpeech(rawTitle) {
   }
 
   return rawTitle
-    // Strip redundant parenthetical mode tags like "(חיג'אז)" or "(מינור)"
     .replace(/\s*\((חיג'אז|מינור|פריג'י|מז'ור)\)\s*/g, ' ')
-    // Pronounce "ה'" naturally as "הַשֵּׁם"
     .replace(/(^|\s)ה'(?=\s|$)/g, '$1הַשֵּׁם')
-    // Replace slashes with natural pause
     .replace(/\s*\/\s*/g, ', ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -51,29 +44,29 @@ export function formatScaleForSpeech(rawScale, categoryId) {
   const match = cleaned.match(/^([A-Ga-g])([#♯b♭]?)(m?)$/);
   if (!match) return cleaned;
 
-  const root = HEBREW_NOTE_ROOTS[match[1].toUpperCase()] || match[1].toUpperCase();
+  const root = match[1].toUpperCase();
   const accRaw = match[2];
   const accWord =
     accRaw === '#' || accRaw === '♯'
-      ? ' דִיאֶז'
+      ? ' sharp'
       : accRaw === 'b' || accRaw === '♭'
-      ? ' בֶּמוֹל'
+      ? ' flat'
       : '';
 
-  let modeWord = "מָז'וֹר";
+  let modeWord = 'major';
   if (categoryId === 'hijaz') {
-    modeWord = "חִיגָ'אז";
+    modeWord = 'Hijaz';
   } else if (categoryId === 'phrygian') {
-    modeWord = 'פְרִיגִי';
+    modeWord = 'Phrygian';
   } else if (categoryId === 'minor' || match[3] === 'm') {
-    modeWord = 'מִינוֹר';
+    modeWord = 'minor';
   }
 
   return `${root}${accWord} ${modeWord}`;
 }
 
 export function formatCueForSpeech(item, saxMode = 'concert') {
-  if (!item) return '';
+  if (!item) return { songPhrase: '', scalePhrase: '' };
   const targetScaleStr =
     saxMode === 'eb'
       ? item.info.ebWritten
@@ -81,16 +74,14 @@ export function formatCueForSpeech(item, saxMode = 'concert') {
       ? item.info.bbWritten
       : item.scale;
 
-  const songPart = formatSongForSpeech(item.song);
-  const scalePart = formatScaleForSpeech(targetScaleStr, item.categoryId);
-
-  if (songPart && scalePart) {
-    return `${songPart}, ${scalePart}`;
-  }
-  return songPart || scalePart;
+  return {
+    songPhrase: formatSongForSpeech(item.song),
+    scalePhrase: formatScaleForSpeech(targetScaleStr, item.categoryId),
+  };
 }
 
 export function cancelScaleSpeech() {
+  activeSpeechToken += 1;
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
@@ -101,23 +92,47 @@ export function speakRetrievalScale(item, saxMode = 'concert') {
     return;
   }
 
-  const phrase = formatCueForSpeech(item, saxMode);
-  if (!phrase) return;
+  const { songPhrase, scalePhrase } = formatCueForSpeech(item, saxMode);
+  if (!songPhrase && !scalePhrase) return;
+
+  // Invalidate any previously queued onend callback before cancelling
+  activeSpeechToken += 1;
+  const myToken = activeSpeechToken;
 
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(phrase);
-  utterance.lang = 'he-IL';
-  utterance.rate = 0.95;
-  utterance.pitch = 1.0;
-  utterance.volume = 1.0;
 
   const voices = window.speechSynthesis.getVoices();
-  const heVoice = voices.find(
-    (v) => v.lang && v.lang.toLowerCase().startsWith('he')
-  );
-  if (heVoice) {
-    utterance.voice = heVoice;
-  }
+  const heVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('he'));
+  const enVoice =
+    voices.find((v) => v.lang && v.lang.toLowerCase() === 'en-us') ||
+    voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
 
-  window.speechSynthesis.speak(utterance);
+  const speakScalePart = () => {
+    if (myToken !== activeSpeechToken || !scalePhrase) return;
+    const scaleUtterance = new SpeechSynthesisUtterance(scalePhrase);
+    scaleUtterance.lang = enVoice ? enVoice.lang : 'en-US';
+    if (enVoice) {
+      scaleUtterance.voice = enVoice;
+    }
+    scaleUtterance.rate = 0.95;
+    scaleUtterance.pitch = 1.0;
+    scaleUtterance.volume = 1.0;
+    window.speechSynthesis.speak(scaleUtterance);
+  };
+
+  if (songPhrase) {
+    const songUtterance = new SpeechSynthesisUtterance(songPhrase);
+    songUtterance.lang = 'he-IL';
+    if (heVoice) {
+      songUtterance.voice = heVoice;
+    }
+    songUtterance.rate = 0.95;
+    songUtterance.pitch = 1.0;
+    songUtterance.volume = 1.0;
+    songUtterance.onend = () => speakScalePart();
+    songUtterance.onerror = () => speakScalePart();
+    window.speechSynthesis.speak(songUtterance);
+  } else {
+    speakScalePart();
+  }
 }
